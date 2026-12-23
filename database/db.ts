@@ -456,6 +456,36 @@ function seedOwnerFromEnv(): void {
   console.log(`Created owner account "${name}" from OWNER_PASSWORD in .env.`);
 }
 
+/**
+ * Older versions seeded a fake WhatsApp number and location into the shop
+ * profile. Clear those exact placeholder values so they never appear on
+ * invoices or the guest kiosk; anything the owner entered is left untouched.
+ */
+function clearPlaceholderShopContact(): void {
+  const row = db.prepare("SELECT value_json FROM system_settings WHERE key = 'shop_profile'").get() as
+    | { value_json: string }
+    | undefined;
+  if (!row) return;
+  const profile = JSON.parse(row.value_json) as Record<string, unknown>;
+  let changed = false;
+  if (profile.phone_whatsapp === '+94771234567') {
+    profile.phone_whatsapp = '';
+    changed = true;
+  }
+  if (
+    profile.location_name === 'Main Beachfront Outpost — Weligama Bay' ||
+    profile.location_name === 'Main Beachfront Outpost'
+  ) {
+    profile.location_name = '';
+    changed = true;
+  }
+  if (changed) {
+    db.prepare("UPDATE system_settings SET value_json = ?, updated_at = datetime('now') WHERE key = 'shop_profile'").run(
+      JSON.stringify(profile),
+    );
+  }
+}
+
 function seedInitialData(): void {
   const roleCount = (db.prepare('SELECT COUNT(*) as cnt FROM staff_roles').get() as { cnt: number }).cnt;
   if (roleCount === 0) {
@@ -498,8 +528,9 @@ function seedInitialData(): void {
       'shop_profile',
       JSON.stringify({
         shop_name: 'Mashmellow Surfboard Rental',
-        location_name: 'Main Beachfront Outpost — Weligama Bay',
-        phone_whatsapp: '+94771234567',
+        // Left blank on purpose: the owner enters the real values in Settings.
+        location_name: '',
+        phone_whatsapp: '',
         default_currency: 'USD',
         default_country_code: '94',
         terms_version: '2026.1',
@@ -526,6 +557,8 @@ function seedInitialData(): void {
       }),
     );
   }
+
+  clearPlaceholderShopContact();
 
   db.prepare("INSERT OR IGNORE INTO system_settings (key, value_json) VALUES ('theme_config', ?)").run(
     JSON.stringify({ mode: 'light' }),

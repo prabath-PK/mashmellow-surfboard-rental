@@ -516,6 +516,7 @@ export const OwnerAdmin: React.FC<OwnerAdminProps> = ({
                 <FieldLabel>Physical Address / Beach Outpost</FieldLabel>
                 <Input
                   value={shopDraft.location_name || ''}
+                  placeholder="e.g. Beach Road, Weligama"
                   onChange={(e) => setShopDraft({ ...shopDraft, location_name: e.target.value })}
                 />
               </div>
@@ -523,6 +524,8 @@ export const OwnerAdmin: React.FC<OwnerAdminProps> = ({
                 <FieldLabel>Shop WhatsApp Number</FieldLabel>
                 <Input
                   value={shopDraft.phone_whatsapp || ''}
+                  placeholder="+94 77 123 4567"
+                  inputMode="tel"
                   onChange={(e) => setShopDraft({ ...shopDraft, phone_whatsapp: e.target.value })}
                 />
               </div>

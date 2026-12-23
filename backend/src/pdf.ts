@@ -19,8 +19,8 @@ export function generateInvoicePdfBuffer(rental: RentalDetail): Promise<Buffer> 
 
     const shop = getSetting('shop_profile', {
       shop_name: 'Mashmellow Surfboard Rental',
-      location_name: 'Main Beachfront Outpost — Weligama Bay',
-      phone_whatsapp: '+94771234567',
+      location_name: '',
+      phone_whatsapp: '',
       business_email: '',
       tax_id: '',
       invoice_footer: '',
@@ -30,11 +30,13 @@ export function generateInvoicePdfBuffer(rental: RentalDetail): Promise<Buffer> 
 
     // Header
     doc.fillColor('#159A9C').fontSize(20).font('Helvetica-Bold').text(shop.shop_name, 48, 48);
-    doc.fillColor('#475569').fontSize(9).font('Helvetica').text(shop.location_name, 48, 72);
-    const contactParts = [`WhatsApp: ${shop.phone_whatsapp}`];
+    doc.fillColor('#475569').fontSize(9).font('Helvetica');
+    if (shop.location_name) doc.text(shop.location_name, 48, 72);
+    const contactParts: string[] = [];
+    if (shop.phone_whatsapp) contactParts.push(`WhatsApp: ${shop.phone_whatsapp}`);
     if (shop.business_email) contactParts.push(shop.business_email);
     if (shop.tax_id) contactParts.push(`Reg/Tax: ${shop.tax_id}`);
-    doc.text(contactParts.join(' · '), 48, 85);
+    if (contactParts.length) doc.text(contactParts.join(' · '), 48, 85);
 
     doc.fillColor('#0F172A').fontSize(16).font('Helvetica-Bold').text('RENTAL INVOICE', 360, 48, { align: 'right' });
     doc.fontSize(10).font('Helvetica').fillColor('#334155');

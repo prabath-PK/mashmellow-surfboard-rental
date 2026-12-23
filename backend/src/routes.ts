@@ -334,8 +334,8 @@ apiRouter.get('/auth/me', requireStaffAuth, (req: StaffAuthRequest, res) => {
 apiRouter.get('/public/catalog', (_req, res) => {
   const shop = getSetting('shop_profile', {
     shop_name: 'Mashmellow Surfboard Rental',
-    location_name: 'Main Beachfront Outpost',
-    phone_whatsapp: '+94771234567',
+    location_name: '',
+    phone_whatsapp: '',
     default_currency: 'USD',
     default_country_code: '94',
     terms_version: '2026.1',
@@ -4349,6 +4349,21 @@ apiRouter.put('/admin/settings', requireStaffAuth, requirePermission('*'), (req:
   if (!shopProfile || typeof shopProfile !== 'object') {
     res.status(400).json({ error: 'Shop profile payload required.' });
     return;
+  }
+  if (typeof shopProfile.location_name === 'string') {
+    shopProfile.location_name = shopProfile.location_name.trim();
+  }
+  // Shop WhatsApp is optional, but when given it must be a real number, stored in +E.164 form.
+  const rawShopPhone = typeof shopProfile.phone_whatsapp === 'string' ? shopProfile.phone_whatsapp.trim() : '';
+  if (rawShopPhone) {
+    const phone = normalizeWhatsApp(rawShopPhone, String(shopProfile.default_country_code || '94'));
+    if (!phone.valid) {
+      res.status(400).json({ error: `Shop WhatsApp number: ${phone.error}` });
+      return;
+    }
+    shopProfile.phone_whatsapp = phone.e164;
+  } else {
+    shopProfile.phone_whatsapp = '';
   }
   const actorId = req.staffUser!.id > 0 ? req.staffUser!.id : null;
   db.prepare(

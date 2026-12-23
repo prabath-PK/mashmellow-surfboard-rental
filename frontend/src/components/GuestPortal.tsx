@@ -367,7 +367,7 @@ export const GuestPortal: React.FC<GuestPortalProps> = ({
               Mashmellow Kiosk
             </span>
             <span className="hidden md:inline text-xs text-slate-300 truncate">
-              {shop?.location_name ?? 'Guest Check-In & Pass'}
+              {shop?.location_name || 'Guest Check-In & Pass'}
             </span>
           </div>
 
