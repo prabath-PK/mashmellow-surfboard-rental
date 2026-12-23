@@ -3111,6 +3111,12 @@ apiRouter.get('/inventory', requireStaffAuth, (req, res) => {
   res.json({ boards, categories, damageTypes });
 });
 
+/** Board numbers are stored as at least two digits ("5" -> "05"); codes with letters are kept as typed. */
+function normalizeBoardNumber(raw: unknown): string {
+  const value = String(raw ?? '').trim().toUpperCase();
+  return /^\d+$/.test(value) ? String(Number(value)).padStart(2, '0') : value;
+}
+
 apiRouter.post('/inventory', requireStaffAuth, requirePermission('inventory:manage'), (req: StaffAuthRequest, res) => {
   const { board_number, category_id, brand, model, length_ft, volume_liters, fin_setup, color, condition_notes } =
     req.body ?? {};
@@ -3128,7 +3134,7 @@ apiRouter.post('/inventory', requireStaffAuth, requirePermission('inventory:mana
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'AVAILABLE', ?)`,
       )
       .run(
-        String(board_number).trim().toUpperCase(),
+        normalizeBoardNumber(board_number),
         Number(category_id),
         String(brand).trim(),
         String(model).trim(),
@@ -3374,7 +3380,7 @@ apiRouter.patch('/inventory/:id', requireStaffAuth, (req: StaffAuthRequest, res)
   }
 
   const nextBoardNo =
-    board_number !== undefined ? String(board_number).trim().toUpperCase() : existing.board_number;
+    board_number !== undefined ? normalizeBoardNumber(board_number) : existing.board_number;
   if (!nextBoardNo) {
     res.status(400).json({ error: 'Board number cannot be empty.' });
     return;

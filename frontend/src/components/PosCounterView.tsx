@@ -957,7 +957,7 @@ export const PosCounterView: React.FC<PosCounterViewProps> = ({
                     <div className="relative w-full sm:w-64">
                       <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                       <Input
-                        placeholder="Scan or type board # (MS-049)..."
+                        placeholder="Scan or type board # (49)..."
                         value={boardQuery}
                         onChange={(e) => setBoardQuery(e.target.value)}
                         className="pl-9 h-9 text-xs"

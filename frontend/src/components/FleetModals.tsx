@@ -146,7 +146,7 @@ export const BoardEditorModal: React.FC<BoardEditorModalProps> = ({
           <div>
             <FieldLabel required>Board #</FieldLabel>
             <Input
-              placeholder="MS-105"
+              placeholder="105"
               value={boardNumber}
               onChange={(e) => setBoardNumber(e.target.value)}
               required

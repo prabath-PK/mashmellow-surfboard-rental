@@ -2240,7 +2240,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                   <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                   <Input
                     autoFocus
-                    placeholder="Type guest name, board # (MS-049), size (6'2), or WhatsApp number..."
+                    placeholder="Type guest name, board # (49), size (6'2), or WhatsApp number..."
                     value={quickActionSearch}
                     onChange={(e) => setQuickActionSearch(e.target.value)}
                     onKeyDown={(e) => {
