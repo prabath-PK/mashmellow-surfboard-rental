@@ -4583,8 +4583,8 @@ apiRouter.get('/admin/data/backup', requireStaffAuth, requirePermission('*'), (r
     version: 1,
     tables: {
       system_settings: db.prepare('SELECT key, value_json, updated_at FROM system_settings').all(),
-      staff_roles: db.prepare('SELECT id, name, description, permissions_json FROM staff_roles').all(),
-      staff_users: db.prepare('SELECT id, name, username, role_id, active, created_at FROM staff_users').all(),
+      staff_roles: db.prepare('SELECT id, name, permissions_json FROM staff_roles').all(),
+      staff_users: db.prepare('SELECT id, name, email, role_id, active, created_at FROM staff_users').all(),
       exchange_rate_history: db.prepare('SELECT * FROM exchange_rate_history ORDER BY id DESC').all(),
       damage_types: db.prepare('SELECT * FROM damage_types ORDER BY id ASC').all(),
       surfboard_categories: db.prepare('SELECT * FROM surfboard_categories ORDER BY id ASC').all(),
