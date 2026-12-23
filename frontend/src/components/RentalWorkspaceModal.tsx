@@ -430,7 +430,7 @@ export const RentalWorkspaceModal: React.FC<RentalWorkspaceModalProps> = ({
     setBusy(true);
     setError('');
     try {
-      const pdfUrl = `${window.location.origin}/api/public/rentals/${rental.guest_access_token}/invoice.pdf`;
+      const pdfUrl = `${window.location.origin}${import.meta.env.BASE_URL}api/public/rentals/${rental.guest_access_token}/invoice.pdf`;
       const boardsSummary = rental.items.map((it) => `${it.board_number} (${it.length_ft})`).join(', ');
       const totalDue = Number(rental.invoice.total_due ?? rental.total_amount ?? 0);
       const balanceDue = Number(rental.invoice.balance_due ?? 0);
@@ -739,7 +739,7 @@ export const RentalWorkspaceModal: React.FC<RentalWorkspaceModalProps> = ({
     window.open(url, '_blank', 'noopener,noreferrer');
   };
 
-  const guestPassUrl = `${window.location.origin}/?token=${rental.guest_access_token}`;
+  const guestPassUrl = `${window.location.origin}${import.meta.env.BASE_URL}?token=${rental.guest_access_token}`;
 
   return (
     <Modal

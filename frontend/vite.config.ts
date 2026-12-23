@@ -12,6 +12,10 @@ const base = process.env.VITE_BASE || '/';
 export default defineConfig(() => {
   return {
     base,
+    define: {
+      // Build-time constant so normal builds drop the demo code and sample data entirely.
+      __DEMO_BUILD__: JSON.stringify(process.env.VITE_PREVIEW_ONLY === 'true'),
+    },
     plugins: [
       react(),
       tailwindcss(),

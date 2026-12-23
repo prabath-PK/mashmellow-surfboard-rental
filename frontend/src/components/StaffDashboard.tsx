@@ -209,6 +209,8 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
   }, [loadAll, loadBranding]);
 
   useEffect(() => {
+    // The GitHub Pages demo has no server to push live updates.
+    if (__DEMO_BUILD__) return;
     const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     const ws = new WebSocket(`${proto}//${window.location.host}/ws`);
     ws.onopen = () => setWsConnected(true);
@@ -621,7 +623,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
             <p className="font-semibold text-white truncate">{user.name}</p>
             <p className="text-[11px] text-slate-300 flex items-center gap-1.5">
               <span className={`w-1.5 h-1.5 rounded-full ${wsConnected ? 'bg-[#16A34A]' : 'bg-[#D97706]'}`} />
-              {user.role} · {wsConnected ? 'Live sync' : 'Offline'}
+              {user.role} · {__DEMO_BUILD__ ? 'Demo' : wsConnected ? 'Live sync' : 'Offline'}
             </p>
             {user.id === -1 && (
               <button
@@ -2026,7 +2028,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
         open={mobileMoreOpen}
         onClose={() => setMobileMoreOpen(false)}
         title="POS Menu & Tools"
-        subtitle={`${user.name} · ${user.role} · ${wsConnected ? 'Live sync' : 'Offline'}`}
+        subtitle={`${user.name} · ${user.role} · ${__DEMO_BUILD__ ? 'Demo' : wsConnected ? 'Live sync' : 'Offline'}`}
         maxWidthClass="max-w-md"
       >
         <div className="space-y-2">

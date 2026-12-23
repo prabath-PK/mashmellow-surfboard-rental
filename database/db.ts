@@ -5,7 +5,10 @@ import crypto from 'node:crypto';
 
 // All persistent data (SQLite file + uploaded images) lives in database/data,
 // resolved from this file so it works regardless of the working directory.
-export const dataDir = path.resolve(import.meta.dirname, 'data');
+// DATA_DIR overrides it, e.g. to point at a persistent disk on a server.
+export const dataDir = process.env.DATA_DIR?.trim()
+  ? path.resolve(process.env.DATA_DIR.trim())
+  : path.resolve(import.meta.dirname, 'data');
 export const UPLOADS_DIR = path.join(dataDir, 'uploads');
 fs.mkdirSync(dataDir, { recursive: true });
 fs.mkdirSync(path.join(UPLOADS_DIR, 'customers'), { recursive: true });

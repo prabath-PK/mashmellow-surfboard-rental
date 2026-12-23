@@ -3,10 +3,11 @@ import { Trash2 } from 'lucide-react';
 import type { BoardStatus, PeriodType, Surfboard, SurfboardCategory } from '@mashmellow/shared';
 import { Button, FieldLabel, Input, Modal, Select, Textarea } from './ui/primitives.tsx';
 
+// BASE_URL is "/" normally and "/mashmellow-surfboard-rental/" in the GitHub Pages demo.
 const BOARD_IMAGE_PRESETS = [
-  { label: 'Soft-Top / Beginner Foam', url: '/src/assets/images/board_softtop_1797592746036.jpg' },
-  { label: 'Longboard / Mid-Length Cruiser', url: '/src/assets/images/board_longboard_1797592747264.jpg' },
-  { label: 'Shortboard / Twin / Step-Up', url: '/src/assets/images/board_shortboard_1797592746382.jpg' },
+  { label: 'Soft-Top / Beginner Foam', url: `${import.meta.env.BASE_URL}src/assets/images/board_softtop_1797592746036.jpg` },
+  { label: 'Longboard / Mid-Length Cruiser', url: `${import.meta.env.BASE_URL}src/assets/images/board_longboard_1797592747264.jpg` },
+  { label: 'Shortboard / Twin / Step-Up', url: `${import.meta.env.BASE_URL}src/assets/images/board_shortboard_1797592746382.jpg` },
 ];
 
 interface BoardEditorModalProps {

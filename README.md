@@ -2,8 +2,8 @@
 
 A complete management system for a surfboard rental shop: a counter POS for staff, a QR self check-in kiosk for guests, fleet and inventory control, digital board inspections, invoicing in USD and LKR, loyalty discounts, reports and WhatsApp notifications. It installs as an app (PWA) on phones, tablets and desktops.
 
-**Live preview:** https://prabath-pk.github.io/mashmellow-surfboard-rental/
-The preview shows the interface only. GitHub Pages cannot run the server, so sign-in and data are disabled there. To use the system, run it locally or deploy it to a Node.js host (see [Deployment](#deployment)).
+**Live demo:** https://prabath-pk.github.io/mashmellow-surfboard-rental/
+The demo opens without a login and runs on built-in sample data, so you can explore every screen. GitHub Pages cannot run the server, so changes are not saved there. To use the system for real, run it locally or deploy it to a Node.js host (see [Deployment](#deployment)).
 
 ## Features
 
@@ -93,6 +93,7 @@ Settings are read from a `.env` file in the project root. Copy [.env.example](.e
 | `APP_URL` | Public address of the app, used in QR codes and guest links. |
 | `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID` | WhatsApp Business Cloud API credentials for sending messages automatically. |
 | `PORT` | Server port (default `3000`). |
+| `DATA_DIR` | Folder for the database and uploads (default `database/data`). Point it at a persistent disk on a server. |
 
 Never commit your `.env` file. It is already excluded by `.gitignore`.
 
@@ -134,7 +135,18 @@ The app needs a Node.js server with persistent storage for the SQLite file; a st
 
 1. Install with `npm ci` and build with `npm run build`.
 2. Start with `NODE_ENV=production npm start`.
-3. Keep `database/data/` on a persistent disk.
+3. Keep the database on a persistent disk (`database/data/`, or set `DATA_DIR`).
 4. Set `OWNER_PASSWORD`, `SESSION_SECRET` and `APP_URL` in the environment.
 
-The GitHub Pages preview is built automatically from the `main` branch by [.github/workflows/pages.yml](.github/workflows/pages.yml).
+### GitHub Pages demo
+
+The demo is built automatically from the `main` branch by [.github/workflows/pages.yml](.github/workflows/pages.yml). In that build the app answers its API requests from recorded sample responses in `frontend/src/demo/fixtures.json` instead of a server. Normal builds do not include any of the demo code or data.
+
+To refresh the sample data, run the server on a demo database (sample data, no staff accounts) and record it:
+
+```bash
+DATA_DIR=/path/to/demo-data PORT=3100 npx tsx backend/server.ts
+node scripts/capture-demo-data.mjs http://localhost:3100
+```
+
+Never point `DATA_DIR` at your real database for this, because the recording is published on a public website.

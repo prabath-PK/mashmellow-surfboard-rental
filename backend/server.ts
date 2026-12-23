@@ -1,6 +1,6 @@
+import './env.ts'; // must stay first: loads .env before any other module reads it
 import http from 'node:http';
 import path from 'node:path';
-import dotenv from 'dotenv';
 import express from 'express';
 import { createServer as createViteServer } from 'vite';
 import { initSchemaAndSeed } from '@mashmellow/database';
@@ -9,9 +9,6 @@ import { attachWebSocketServer } from './src/ws.ts';
 
 const rootDir = path.resolve(import.meta.dirname, '..');
 const frontendDir = path.join(rootDir, 'frontend');
-
-// .env lives at the project root, shared by all workspaces.
-dotenv.config({ path: path.join(rootDir, '.env') });
 
 async function bootstrap() {
   initSchemaAndSeed();
