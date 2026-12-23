@@ -99,6 +99,9 @@ export default defineConfig(() => {
         devOptions: {
           enabled: true,
           type: 'module',
+          // In dev there are no built files to precache, so Workbox warns that
+          // its glob matches nothing. Harmless; production builds are unaffected.
+          suppressWarnings: true,
         },
       }),
       // Copies src/assets into dist/ so root-relative URLs like
