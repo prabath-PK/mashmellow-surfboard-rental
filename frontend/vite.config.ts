@@ -5,8 +5,13 @@ import path from 'path';
 import {defineConfig} from 'vite';
 import {VitePWA} from 'vite-plugin-pwa';
 
+// Base path the app is served from. "/" normally; the GitHub Pages preview
+// build sets VITE_BASE=/mashmellow-surfboard-rental/ (see .github/workflows/pages.yml).
+const base = process.env.VITE_BASE || '/';
+
 export default defineConfig(() => {
   return {
+    base,
     plugins: [
       react(),
       tailwindcss(),
@@ -14,7 +19,7 @@ export default defineConfig(() => {
         registerType: 'autoUpdate',
         includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png', 'pwa-maskable-512x512.png'],
         manifest: {
-          id: '/',
+          id: base,
           name: 'Mashmellow Surfboard Rental',
           short_name: 'Mashmellow',
           description: 'Commercial surfboard rental management system with guest QR registration, inventory allocation, digital inspections, and invoicing.',
@@ -23,39 +28,39 @@ export default defineConfig(() => {
           display: 'standalone',
           orientation: 'portrait-primary',
           categories: ['business', 'productivity'],
-          start_url: '/',
-          scope: '/',
+          start_url: base,
+          scope: base,
           shortcuts: [
             {
               name: 'POS Counter',
               short_name: 'POS',
               description: 'Open counter checkout and board allocation',
-              url: '/',
-              icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+              url: base,
+              icons: [{ src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
             },
             {
               name: 'Guest QR Kiosk',
               short_name: 'Kiosk',
               description: 'Open guest self check-in and digital pass',
-              url: '/?portal=guest',
-              icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+              url: `${base}?portal=guest`,
+              icons: [{ src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
             },
           ],
           icons: [
             {
-              src: '/pwa-192x192.png',
+              src: 'pwa-192x192.png',
               sizes: '192x192',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: '/pwa-512x512.png',
+              src: 'pwa-512x512.png',
               sizes: '512x512',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: '/pwa-maskable-512x512.png',
+              src: 'pwa-maskable-512x512.png',
               sizes: '512x512',
               type: 'image/png',
               purpose: 'maskable',

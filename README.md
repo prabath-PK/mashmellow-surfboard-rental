@@ -1,41 +1,140 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://ai.google.dev/static/site-assets/images/share-ais-513315318.png" />
-</div>
+# Mashmellow Surfboard Rental
 
-# Run and deploy your AI Studio app
+A complete management system for a surfboard rental shop: a counter POS for staff, a QR self check-in kiosk for guests, fleet and inventory control, digital board inspections, invoicing in USD and LKR, loyalty discounts, reports and WhatsApp notifications. It installs as an app (PWA) on phones, tablets and desktops.
 
-This contains everything you need to run your app locally.
+**Live preview:** https://prabath-pk.github.io/mashmellow-surfboard-rental/
+The preview shows the interface only. GitHub Pages cannot run the server, so sign-in and data are disabled there. To use the system, run it locally or deploy it to a Node.js host (see [Deployment](#deployment)).
 
-View your app in AI Studio: https://ai.studio/apps/4e1c1f9a-25e5-4ca3-ba60-0b23e25fddf8
+## Features
 
-## Run Locally
+### Guest self check-in (QR kiosk)
+- Guests scan the shop's QR code or open the kiosk on a tablet, choose boards and a rental period, and send a rental request.
+- Collects name, WhatsApp number, nationality, ID/passport and place of stay, with terms acceptance and privacy consent.
+- Returning guests are recognised by WhatsApp number.
+- Each rental gets a digital pass link where the guest can confirm handover, acknowledge the return and download the invoice PDF.
 
-**Prerequisites:**  Node.js
+### Counter POS and rentals
+- Approve or reject QR requests, or create walk-in rentals directly at the counter.
+- Rental periods: hourly, daily, weekly or custom, with per-category prices in USD and LKR.
+- Handover and return per board, extend a rental, swap a board, or add more boards to an open rental.
+- Automatic late fees after a configurable grace period.
+- Security deposits, extra charges and discounts (adjustments), and payments by cash, card, bank transfer or online.
+- Final invoices with a printable PDF.
+- Find any rental, guest or board quickly by name, board number, size or WhatsApp number.
 
+### Fleet and inventory
+- Board categories with photos, descriptions, default deposits and rate tables.
+- Individual boards with number, brand, model, length, volume, fin setup, colour, condition notes and accessories (leashes, fins).
+- Board statuses: Available, Reserved, Rented, Maintenance, Retired.
+- Bulk edit and bulk delete for boards and categories. Boards with rental history are protected from deletion and can be retired instead.
+- Full rental history for each board.
 
-1. Install dependencies:
-   `npm install`
-2. Optional: copy [.env.example](.env.example) to `.env` and fill in any settings you need
-3. Run the app:
-   `npm run dev`
+### Inspections and damage
+- Digital check-out and return inspections with damage notes and photos.
+- A configurable damage-fee schedule (minor dings to total loss) that feeds charges straight into the invoice.
+
+### Guests and loyalty
+- Guest profiles with rental history and lifetime spend.
+- Loyalty tiers with automatic discounts, configurable by the owner.
+
+### Reports and daily summary
+- Earnings by currency and payment method, daily earnings trend, QR vs walk-in rentals and fleet utilisation by category.
+- Detailed payment, board and customer tables, exportable to CSV.
+- A daily summary of rentals opened and revenue in USD and LKR.
+
+### Notifications
+- Live updates across all open screens (new QR requests, returns, status changes).
+- WhatsApp messages for confirmations, handovers and invoices, sent automatically through the WhatsApp Business Cloud API when configured, or prepared for staff to send.
+
+### Administration
+- Staff accounts with Owner, Manager and Staff roles and permissions; sign-in by password or a personal 4-digit PIN.
+- Shop profile, terms and conditions, USD to LKR exchange rate, QR kiosk settings and light/dark theme.
+- Data tools: download a full JSON backup, and remove old records by type and date range with a preview first.
+- Every important action is written to an audit log.
+
+## Tech stack
+
+| Part | Technology |
+|---|---|
+| Frontend | React 19, TypeScript, Vite, Tailwind CSS, PWA (Workbox) |
+| Backend | Node.js, Express, WebSocket (`ws`), PDFKit, QR code generation |
+| Database | SQLite via Node's built-in `node:sqlite` |
+
+## Getting started
+
+**Requirements:** Node.js 22.13 or newer (for the built-in SQLite module) and npm.
+
+```bash
+git clone https://github.com/prabath-PK/mashmellow-surfboard-rental.git
+cd mashmellow-surfboard-rental
+npm install
+npm run dev
+```
+
+Open http://localhost:3000.
+
+On first start the database is created automatically in `database/data/`. You will be asked to set up the owner account (name plus a password or 4-digit PIN). Then, under the owner settings:
+
+1. Enter the shop profile: WhatsApp number, address and terms.
+2. Create board categories with their rates.
+3. Add your boards to the inventory.
+4. Add staff accounts if needed.
+
+## Configuration
+
+Settings are read from a `.env` file in the project root. Copy [.env.example](.env.example) to `.env` and fill in what you need. Everything is optional for local use.
+
+| Variable | Purpose |
+|---|---|
+| `OWNER_NAME`, `OWNER_EMAIL`, `OWNER_PASSWORD` | Create the first owner account on startup instead of using the setup screen. Recommended on a public server so nobody else can claim the owner account first. |
+| `OWNER_PASSCODE` | Optional server-side owner passcode. |
+| `REQUIRE_POS_AUTH` | Set to `true` to require sign-in during development. |
+| `SESSION_SECRET` | Key for signing staff sessions (16+ characters). Set it in production so sessions survive restarts. |
+| `APP_URL` | Public address of the app, used in QR codes and guest links. |
+| `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID` | WhatsApp Business Cloud API credentials for sending messages automatically. |
+| `PORT` | Server port (default `3000`). |
+
+Never commit your `.env` file. It is already excluded by `.gitignore`.
+
+## Scripts
+
+Run from the project root:
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Start the server with the frontend in development mode on port 3000. |
+| `npm run build` | Build the frontend into `frontend/dist/`. |
+| `npm start` | Start the server. With `NODE_ENV=production` it serves the built frontend. |
+| `npm run lint` | Type-check all packages. |
 
 ## Project structure
 
-This is an npm workspaces project. Each folder is its own package with its own
-`package.json` and `tsconfig.json`; run `npm install` once at the root.
+The project is an npm workspace with four packages:
 
 ```
-frontend/   @mashmellow/frontend  React + Vite app (index.html, src/, public/, vite.config.ts)
-backend/    @mashmellow/backend   Express API + WebSocket server (server.ts, src/)
-database/   @mashmellow/database  SQLite connection, schema and seed data (db.ts)
-  data/                           The SQLite database file and uploaded images
-shared/     @mashmellow/shared    TypeScript types used by both frontend and backend
+frontend/   React app: screens, components, PWA setup (Vite)
+backend/    Express API, authentication, PDF invoices, WhatsApp, live updates
+database/   SQLite connection, schema and default settings
+  data/     The database file and uploaded photos (created at runtime, not in Git)
+shared/     TypeScript types shared by frontend and backend
 ```
 
-Packages import each other by name, e.g. `import { db } from '@mashmellow/database'`.
-Add a dependency to one package with `npm install <pkg> -w @mashmellow/backend`.
-The `.env` file stays at the project root.
+Packages import each other by name, for example `import { db } from '@mashmellow/database'`. To add a dependency to one package: `npm install <package> -w @mashmellow/backend`.
 
-- `npm run dev` starts the backend, which serves the frontend through Vite on port 3000.
-- `npm run lint` type-checks every package.
-- `npm run build` builds the frontend into `frontend/dist/`; run with `NODE_ENV=production npm start` to serve it.
+## Data and backups
+
+All data lives in `database/data/`: the SQLite file plus uploaded guest documents and inspection photos. This folder is excluded from Git because it contains guest information.
+
+- **Back up** from the owner's data tools (downloads a JSON file), or by copying `database/data/` while the server is stopped.
+- **Start fresh** by stopping the server and deleting `database/data/`. A new empty database is created on the next start.
+
+## Deployment
+
+The app needs a Node.js server with persistent storage for the SQLite file; a static host such as GitHub Pages is not enough. On any Node.js host (a VPS, Render, Railway, Fly.io and similar):
+
+1. Install with `npm ci` and build with `npm run build`.
+2. Start with `NODE_ENV=production npm start`.
+3. Keep `database/data/` on a persistent disk.
+4. Set `OWNER_PASSWORD`, `SESSION_SECRET` and `APP_URL` in the environment.
+
+The GitHub Pages preview is built automatically from the `main` branch by [.github/workflows/pages.yml](.github/workflows/pages.yml).
