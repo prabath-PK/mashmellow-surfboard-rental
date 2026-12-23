@@ -3438,6 +3438,46 @@ apiRouter.delete('/inventory/:id', requireStaffAuth, requirePermission('inventor
   res.json({ ok: true });
 });
 
+// Bulk delete: same rule as single delete. Boards with rental history are
+// skipped (they must be retired instead) and reported back, the rest are deleted.
+apiRouter.post('/inventory/bulk-delete', requireStaffAuth, requirePermission('inventory:manage'), (req: StaffAuthRequest, res) => {
+  const { boardIds } = req.body ?? {};
+  const cleanIds = Array.isArray(boardIds)
+    ? Array.from(new Set(boardIds.map((id) => Number(id)).filter((id) => Number.isInteger(id) && id > 0)))
+    : [];
+  if (cleanIds.length === 0 || cleanIds.length > 500) {
+    res.status(400).json({ error: 'Select between 1 and 500 surfboards to delete.' });
+    return;
+  }
+
+  const findBoard = db.prepare('SELECT id, board_number FROM surfboards WHERE id = ?');
+  const countUsage = db.prepare('SELECT COUNT(*) as cnt FROM rental_items WHERE board_id = ?');
+  const deleteBoard = db.prepare('DELETE FROM surfboards WHERE id = ?');
+
+  const deleted: Array<{ id: number; board_number: string }> = [];
+  const skipped: Array<{ board_number: string; reason: string }> = [];
+
+  runInTransaction(() => {
+    for (const id of cleanIds) {
+      const board = findBoard.get(id) as { id: number; board_number: string } | undefined;
+      if (!board) continue; // already gone, e.g. deleted from another device
+      const usage = countUsage.get(id) as { cnt: number };
+      if (usage.cnt > 0) {
+        skipped.push({ board_number: board.board_number, reason: 'has rental history; set status to RETIRED instead' });
+        continue;
+      }
+      deleteBoard.run(id);
+      deleted.push(board);
+    }
+  });
+
+  for (const board of deleted) {
+    logAudit(req.staffUser!.id, req.staffUser!.name, 'BOARD_DELETED', 'surfboards', board.id, { board_number: board.board_number, bulk: true }, req.ip);
+  }
+  if (deleted.length > 0) broadcastEvent('inventory:updated', {});
+  res.json({ deletedCount: deleted.length, deleted: deleted.map((b) => b.board_number), skipped });
+});
+
 // Surfboard Categories Creation & Full Customization
 apiRouter.post('/categories', requireStaffAuth, requirePermission('inventory:manage'), (req: StaffAuthRequest, res) => {
   const { name, description, image_url, default_deposit_usd, default_deposit_lkr, active, rates } = req.body ?? {};

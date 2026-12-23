@@ -571,6 +571,13 @@ interface BulkBoardEditorModalProps {
   canEditDetails: boolean;
   onClose: () => void;
   onSaved: (updatedCount: number) => Promise<void> | void;
+  onDeleted: (result: BulkDeleteResult) => Promise<void> | void;
+}
+
+export interface BulkDeleteResult {
+  deletedCount: number;
+  deleted: string[];
+  skipped: Array<{ board_number: string; reason: string }>;
 }
 
 export const BulkBoardEditorModal: React.FC<BulkBoardEditorModalProps> = ({
@@ -581,7 +588,9 @@ export const BulkBoardEditorModal: React.FC<BulkBoardEditorModalProps> = ({
   canEditDetails,
   onClose,
   onSaved,
+  onDeleted,
 }) => {
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [applyCategory, setApplyCategory] = useState(false);
   const [categoryId, setCategoryId] = useState('');
   const [applyStatus, setApplyStatus] = useState(false);
@@ -606,6 +615,7 @@ export const BulkBoardEditorModal: React.FC<BulkBoardEditorModalProps> = ({
   useEffect(() => {
     if (!open) return;
     setError('');
+    setConfirmDelete(false);
     setApplyCategory(false);
     setCategoryId(categories[0] ? String(categories[0].id) : '');
     setApplyStatus(false);
@@ -673,6 +683,41 @@ export const BulkBoardEditorModal: React.FC<BulkBoardEditorModalProps> = ({
       setBusy(false);
     }
   };
+
+  const handleBulkDelete = async () => {
+    setError('');
+    setBusy(true);
+    try {
+      const resp = await fetch('/api/inventory/bulk-delete', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${authToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ boardIds: selectedBoards.map((b) => b.id) }),
+      });
+      const json = await resp.json();
+      if (!resp.ok) {
+        setError(json.error || 'Could not delete the selected boards.');
+        return;
+      }
+      const result = json as BulkDeleteResult;
+      if (result.deletedCount === 0 && result.skipped.length > 0) {
+        // Nothing could be deleted: keep the window open and explain why.
+        setConfirmDelete(false);
+        setError(
+          `None deleted. ${result.skipped.map((s) => `${s.board_number} ${s.reason}`).join('; ')}.`,
+        );
+        return;
+      }
+      await onDeleted(result);
+      onClose();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const boardWord = `Board${selectedBoards.length === 1 ? '' : 's'}`;
 
   return (
     <Modal
@@ -890,14 +935,58 @@ export const BulkBoardEditorModal: React.FC<BulkBoardEditorModalProps> = ({
           />
         </div>
 
-        <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-200">
-          <Button type="button" variant="outline" onClick={onClose} disabled={busy}>
-            Cancel
-          </Button>
-          <Button type="submit" disabled={busy}>
-            {busy ? 'Applying...' : `Apply to ${selectedBoards.length} Board${selectedBoards.length === 1 ? '' : 's'}`}
-          </Button>
-        </div>
+        {confirmDelete ? (
+          <div className="rounded-lg border border-[#DC2626]/40 bg-[#DC2626]/5 p-3 space-y-3">
+            <p className="text-sm font-semibold text-[#DC2626]">
+              Permanently delete {selectedBoards.length} {boardWord.toLowerCase()}?
+            </p>
+            <p className="text-xs text-slate-600">
+              <span className="font-mono">
+                {previewNumbers.join(', ')}
+                {remaining > 0 ? ` +${remaining} more` : ''}
+              </span>{' '}
+              and their accessories will be removed. This cannot be undone. Boards with rental history are
+              skipped. Set their status to Retired instead.
+            </p>
+            <div className="flex items-center justify-end gap-2">
+              <Button type="button" variant="outline" onClick={() => setConfirmDelete(false)} disabled={busy}>
+                Keep Boards
+              </Button>
+              <Button type="button" variant="destructive" onClick={handleBulkDelete} disabled={busy}>
+                <Trash2 className="w-3.5 h-3.5" />
+                {busy ? 'Deleting...' : `Yes, Delete ${selectedBoards.length} ${boardWord}`}
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200">
+            <div>
+              {canEditDetails && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="destructive"
+                  onClick={() => {
+                    setError('');
+                    setConfirmDelete(true);
+                  }}
+                  disabled={busy}
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  Delete {selectedBoards.length} {boardWord}
+                </Button>
+              )}
+            </div>
+            <div className="flex items-center gap-2">
+              <Button type="button" variant="outline" onClick={onClose} disabled={busy}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={busy}>
+                {busy ? 'Applying...' : `Apply to ${selectedBoards.length} ${boardWord}`}
+              </Button>
+            </div>
+          </div>
+        )}
       </form>
     </Modal>
   );

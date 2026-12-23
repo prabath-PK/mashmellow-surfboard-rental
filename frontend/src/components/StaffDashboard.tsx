@@ -2765,6 +2765,14 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
           setFleetBulkNotice(`Updated ${count} surfboard${count === 1 ? '' : 's'}.`);
           await loadAll();
         }}
+        onDeleted={async ({ deletedCount, skipped }) => {
+          setSelectedFleetBoardIds([]);
+          const skippedNote = skipped.length
+            ? ` Skipped ${skipped.map((s) => s.board_number).join(', ')} (rental history; retire instead).`
+            : '';
+          setFleetBulkNotice(`Deleted ${deletedCount} surfboard${deletedCount === 1 ? '' : 's'}.${skippedNote}`);
+          await loadAll();
+        }}
       />
 
       {/* BULK EDIT CATEGORIES MODAL */}
