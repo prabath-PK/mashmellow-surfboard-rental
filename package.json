@@ -1,0 +1,23 @@
+{
+  "name": "mashmellow-surfboard-rental",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "workspaces": [
+    "shared",
+    "database",
+    "backend",
+    "frontend"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @mashmellow/backend",
+    "start": "npm run start -w @mashmellow/backend",
+    "build": "npm run build -w @mashmellow/frontend",
+    "preview": "npm run preview -w @mashmellow/frontend",
+    "clean": "npm run clean -w @mashmellow/frontend",
+    "lint": "npm run lint --workspaces --if-present"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2"
+  }
+}

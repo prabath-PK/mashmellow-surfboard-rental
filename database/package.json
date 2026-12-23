@@ -1,0 +1,15 @@
+{
+  "name": "@mashmellow/database",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "exports": {
+    ".": "./db.ts"
+  },
+  "scripts": {
+    "lint": "tsc --noEmit -p ."
+  },
+  "devDependencies": {
+    "@types/node": "^22.14.0"
+  }
+}
