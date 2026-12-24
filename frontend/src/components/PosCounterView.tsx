@@ -477,20 +477,12 @@ export const PosCounterView: React.FC<PosCounterViewProps> = ({
       setStep(1);
       return;
     }
-    if (cartBoardIds.length === 0) {
-      setError('Select at least one surfboard (staff can change it at handover).');
-      setStep(2);
-      return;
-    }
-    if (!termsAccepted || !privacyConsent) {
-      setError('Please confirm the Rental Terms & Damage Policy and privacy consent.');
-      return;
-    }
-    const startDate = new Date(pickupTime);
-    const endDate = new Date(returnTime);
+    // Boards, schedule and payment are settled by whoever hands over; use the defaults for now.
+    let startDate = new Date(pickupTime);
+    let endDate = new Date(returnTime);
     if (!Number.isFinite(startDate.getTime()) || !Number.isFinite(endDate.getTime()) || endDate <= startDate) {
-      setError('Return time must be after pickup time.');
-      return;
+      startDate = new Date();
+      endDate = new Date(startDate.getTime() + 24 * 3600 * 1000);
     }
     setBusy(true);
     try {
@@ -517,7 +509,7 @@ export const PosCounterView: React.FC<PosCounterViewProps> = ({
       const name = `${firstName.trim()} ${lastName.trim()}`.trim();
       resetEntirePos(periodType);
       await onRefreshAll();
-      setNotice(`Saved ${data.requestCode} for ${name} to the QR Queue. Any staff member can hand over the boards from there.`);
+      setNotice(`Saved ${data.requestCode} for ${name} to the QR Queue. Any staff member can pick and hand over the boards from there.`);
     } catch {
       setError('Network error while saving to the QR Queue. Please try again.');
     } finally {
@@ -691,7 +683,7 @@ export const PosCounterView: React.FC<PosCounterViewProps> = ({
                     <StatusLabel status={req.status} />
                   </div>
                   <p className="text-xs text-slate-600">
-                    {req.customer_whatsapp} · {req.items.map((i) => `${i.quantity}x ${i.category_name}`).join(', ')} ·{' '}
+                    {req.customer_whatsapp} · {req.items.length ? req.items.map((i) => `${i.quantity}x ${i.category_name}`).join(', ') : 'Boards chosen at handover'} ·{' '}
                     {periodLabel(req.period_type)} ({req.currency})
                   </p>
                 </div>
@@ -1450,6 +1442,20 @@ export const PosCounterView: React.FC<PosCounterViewProps> = ({
                 )}
 
                 {step === 1 && (
+                  <Button
+                    type="button"
+                    size="lg"
+                    variant="outline"
+                    onClick={handleSaveToQueue}
+                    disabled={busy}
+                    title="Register the customer and save to the QR Queue; another staff member picks and hands over the boards"
+                  >
+                    <QrCode className="w-4 h-4" />
+                    {busy ? 'Saving...' : 'Save to QR Queue'}
+                  </Button>
+                )}
+
+                {step === 1 && (
                   <Button type="button" size="lg" onClick={() => goToStep(2)}>
                     Next: Select Board
                     <ArrowRight className="w-4 h-4" />
@@ -1460,20 +1466,6 @@ export const PosCounterView: React.FC<PosCounterViewProps> = ({
                   <Button type="button" size="lg" onClick={() => goToStep(3)} disabled={cartBoards.length === 0}>
                     Next: Schedule &amp; Payment ({cartBoards.length})
                     <ArrowRight className="w-4 h-4" />
-                  </Button>
-                )}
-
-                {step === 3 && (
-                  <Button
-                    type="button"
-                    size="lg"
-                    variant="outline"
-                    onClick={handleSaveToQueue}
-                    disabled={busy || cartBoards.length === 0}
-                    title="Save the customer and booking to the QR Queue; any staff member can hand over the boards later"
-                  >
-                    <QrCode className="w-4 h-4" />
-                    Save to QR Queue
                   </Button>
                 )}
 
@@ -1665,18 +1657,6 @@ export const PosCounterView: React.FC<PosCounterViewProps> = ({
                 >
                   <CreditCard className="w-4 h-4" />
                   {busy ? 'Creating Rental...' : 'Complete & Open Handover'}
-                </Button>
-              )}
-              {step === 3 && (
-                <Button
-                  size="lg"
-                  variant="outline"
-                  className="w-full"
-                  onClick={handleSaveToQueue}
-                  disabled={busy || cartBoards.length === 0}
-                >
-                  <QrCode className="w-4 h-4" />
-                  Save to QR Queue (hand over later)
                 </Button>
               )}
             </div>

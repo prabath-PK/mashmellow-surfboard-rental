@@ -1520,10 +1520,7 @@ apiRouter.post('/requests', requireStaffAuth, (req: StaffAuthRequest, res) => {
   if (counts.size === 0) {
     for (const b of preferredBoards) counts.set(b.category_id, (counts.get(b.category_id) ?? 0) + 1);
   }
-  if (counts.size === 0) {
-    res.status(400).json({ error: 'Select at least one surfboard or category.' });
-    return;
-  }
+  // No boards yet is fine: the customer is registered and whoever hands over picks the boards.
   const items = [...counts.entries()].map(([categoryId, quantity]) => {
     const cat = db.prepare('SELECT name FROM surfboard_categories WHERE id = ?').get(categoryId) as { name: string } | undefined;
     return {

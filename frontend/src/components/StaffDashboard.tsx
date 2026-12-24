@@ -1052,7 +1052,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                               <StatusLabel status={r.status} />
                             </div>
                             <p className="text-xs text-slate-600">
-                              {r.customer_whatsapp} · {r.items.map((i) => `${i.quantity}x ${i.category_name}`).join(', ')} ·{' '}
+                              {r.customer_whatsapp} · {r.items.length ? r.items.map((i) => `${i.quantity}x ${i.category_name}`).join(', ') : 'Boards chosen at handover'} ·{' '}
                               {periodLabel(r.period_type)} ({r.currency})
                             </p>
                             <p className="text-[11px] text-slate-400 tabular-nums">
@@ -2613,9 +2613,11 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
         title={`Allocate Boards for ${approvingReq?.request_code ?? ''}`}
         subtitle={
           approvingReq
-            ? `${approvingReq.customer_name} requested: ${approvingReq.items
-                .map((i) => `${i.quantity}x ${i.category_name}`)
-                .join(', ')}`
+            ? approvingReq.items.length
+              ? `${approvingReq.customer_name} requested: ${approvingReq.items
+                  .map((i) => `${i.quantity}x ${i.category_name}`)
+                  .join(', ')}`
+              : `${approvingReq.customer_name} — registered at the counter; choose the boards below`
             : ''
         }
         maxWidthClass="max-w-3xl"
