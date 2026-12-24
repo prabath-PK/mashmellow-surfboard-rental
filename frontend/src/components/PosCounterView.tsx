@@ -32,6 +32,7 @@ import type {
 import { PERIOD_LABELS, PERIOD_TYPES, periodLabel } from '@mashmellow/shared';
 import { lkrToUsd, usdToLkr } from '../lib/currency.ts';
 import { MoneyPairInput } from './ui/MoneyPairInput.tsx';
+import { AltAmount } from './ui/AltAmount.tsx';
 import { fileToCompressedDataUrl, formatDateTime, formatMoney } from '../lib/utils.ts';
 import { Button, FieldLabel, Input, Modal, StatusLabel, Textarea } from './ui/primitives.tsx';
 import { NationalityInput } from './NationalityInput.tsx';
@@ -1077,6 +1078,7 @@ export const PosCounterView: React.FC<PosCounterViewProps> = ({
                             <span className="text-slate-500">{b.volume_liters}L</span>
                             <span className="font-mono font-bold text-[#123B50] tabular-nums">
                               {formatMoney(price, currency)}
+                              <AltAmount amount={price} currency={currency} exchangeRate={exchangeRate} className="text-right" />
                             </span>
                           </div>
                         </button>
@@ -1528,12 +1530,16 @@ export const PosCounterView: React.FC<PosCounterViewProps> = ({
                   <span>Subtotal</span>
                   <span className="font-mono tabular-nums text-[#263238]">
                     {formatMoney(ticketTotals.subtotal, currency)}
+                    <AltAmount amount={ticketTotals.subtotal} currency={currency} exchangeRate={exchangeRate} />
                   </span>
                 </div>
                 {ticketTotals.discountAmt > 0 && (
                   <div className="flex justify-between text-[#159A9C] font-semibold">
                     <span>Loyalty ({ticketTotals.discountPct}%)</span>
-                    <span className="font-mono tabular-nums">- {formatMoney(ticketTotals.discountAmt, currency)}</span>
+                    <span className="font-mono tabular-nums text-right">
+                      - {formatMoney(ticketTotals.discountAmt, currency)}
+                      <AltAmount amount={ticketTotals.discountAmt} currency={currency} exchangeRate={exchangeRate} />
+                    </span>
                   </div>
                 )}
                 {collectDeposit && (
@@ -1541,6 +1547,7 @@ export const PosCounterView: React.FC<PosCounterViewProps> = ({
                     <span>Refundable Deposit</span>
                     <span className="font-mono tabular-nums text-[#263238]">
                       {formatMoney(ticketTotals.deposit, currency)}
+                      <AltAmount amount={ticketTotals.deposit} currency={currency} exchangeRate={exchangeRate} />
                     </span>
                   </div>
                 )}
@@ -1550,6 +1557,7 @@ export const PosCounterView: React.FC<PosCounterViewProps> = ({
                 <span className="text-xs font-bold uppercase tracking-wide text-slate-200">Rental Total</span>
                 <span className="text-lg font-extrabold font-mono text-[#F2C078] tabular-nums">
                   {formatMoney(ticketTotals.total, currency)}
+                  <AltAmount amount={ticketTotals.total} currency={currency} exchangeRate={exchangeRate} className="text-[11px] text-slate-300 text-right" />
                 </span>
               </div>
 

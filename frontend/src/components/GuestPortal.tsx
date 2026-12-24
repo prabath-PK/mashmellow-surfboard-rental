@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import type { Currency, PeriodType, RentalDetail, SurfboardCategory } from '@mashmellow/shared';
 import { PERIOD_LABELS, PERIOD_TYPES } from '@mashmellow/shared';
+import { AltAmount } from './ui/AltAmount.tsx';
 import { fileToCompressedDataUrl, formatDateTime, formatMoney } from '../lib/utils.ts';
 import { Button, Card, FieldLabel, Input, Select, StatusLabel, Textarea } from './ui/primitives.tsx';
 import { PWAInstallButton } from './PWAInstallButton.tsx';
@@ -54,6 +55,7 @@ export const GuestPortal: React.FC<GuestPortalProps> = ({
   const [exchangeRate, setExchangeRate] = useState<number>(300);
   const [loyaltyTiers, setLoyaltyTiers] = useState<Array<{ name: string; min_usd: number; discount_percent: number }>>([]);
   const [currency, setCurrency] = useState<Currency>('USD');
+  const altCurrency: Currency = currency === 'USD' ? 'LKR' : 'USD';
   const [periodType, setPeriodType] = useState<PeriodType>('DAILY');
 
   // Guest Check-In Form State
@@ -189,36 +191,36 @@ export const GuestPortal: React.FC<GuestPortalProps> = ({
     const startMs = new Date(startTime).getTime();
     const endMs = new Date(endTime).getTime();
     const diffHours = Math.max(1, (endMs - startMs) / (1000 * 60 * 60));
-    let subtotal = 0;
-    let deposit = 0;
-    let boardCount = 0;
-
-    for (const cat of categories) {
-      const qty = selectedQuantities[cat.id] ?? 0;
-      if (qty <= 0) continue;
-      boardCount += qty;
-      deposit += qty * (currency === 'USD' ? cat.default_deposit_usd : cat.default_deposit_lkr);
-      const rate = cat.rates?.find((r) => r.period_type === periodType) || cat.rates?.[0];
-      if (!rate) continue;
-      const base = currency === 'USD' ? rate.price_usd : rate.price_lkr;
-      let units = 1;
-      if (periodType === 'HOURLY') units = Math.max(1, Math.ceil(diffHours));
-      else if (periodType === 'DAILY') units = Math.max(1, Math.ceil(diffHours / 24));
-      else if (periodType === 'WEEKLY') units = Math.max(1, Math.ceil(diffHours / 168));
-      else units = Math.max(1, Math.ceil(diffHours / Math.max(1, rate.duration_hours)));
-      subtotal += qty * base * units;
-    }
-
     const discountPct = returningMatch?.discount_percent ?? 0;
-    const discountAmt = Number(((subtotal * discountPct) / 100).toFixed(2));
-    return {
-      boardCount,
-      subtotal,
-      discountPct,
-      discountAmt,
-      total: Math.max(0, subtotal - discountAmt),
-      deposit,
+
+    // Worked out in both currencies from the saved prices, so the second
+    // figure is exactly what the guest would pay in that currency.
+    const quoteIn = (cur: Currency) => {
+      let subtotal = 0;
+      let deposit = 0;
+      let boardCount = 0;
+      for (const cat of categories) {
+        const qty = selectedQuantities[cat.id] ?? 0;
+        if (qty <= 0) continue;
+        boardCount += qty;
+        deposit += qty * (cur === 'USD' ? cat.default_deposit_usd : cat.default_deposit_lkr);
+        const rate = cat.rates?.find((r) => r.period_type === periodType) || cat.rates?.[0];
+        if (!rate) continue;
+        const base = cur === 'USD' ? rate.price_usd : rate.price_lkr;
+        let units = 1;
+        if (periodType === 'HOURLY') units = Math.max(1, Math.ceil(diffHours));
+        else if (periodType === 'DAILY') units = Math.max(1, Math.ceil(diffHours / 24));
+        else if (periodType === 'WEEKLY') units = Math.max(1, Math.ceil(diffHours / 168));
+        else units = Math.max(1, Math.ceil(diffHours / Math.max(1, rate.duration_hours)));
+        subtotal += qty * base * units;
+      }
+      const discountAmt = Number(((subtotal * discountPct) / 100).toFixed(2));
+      return { boardCount, subtotal, discountAmt, total: Math.max(0, subtotal - discountAmt), deposit };
     };
+
+    const main = quoteIn(currency);
+    const alt = quoteIn(currency === 'USD' ? 'LKR' : 'USD');
+    return { ...main, discountPct, alt };
   }, [categories, selectedQuantities, periodType, currency, startTime, endTime, returningMatch]);
 
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -716,13 +718,16 @@ export const GuestPortal: React.FC<GuestPortalProps> = ({
                 {categories.map((cat) => {
                   const rate = cat.rates?.find((r) => r.period_type === periodType) || cat.rates?.[0];
                   const price = rate ? (currency === 'USD' ? rate.price_usd : rate.price_lkr) : 0;
+                  const altPrice = rate ? (currency === 'USD' ? rate.price_lkr : rate.price_usd) : 0;
                   const qty = selectedQuantities[cat.id] ?? 0;
                   return (
                     <div key={cat.id} className="p-3 flex items-center justify-between gap-2">
                       <div className="min-w-0">
                         <p className="text-xs font-bold text-[#123B50] truncate">{cat.name}</p>
                         <p className="text-[11px] text-slate-500 font-mono">
-                          {formatMoney(price, currency)} · {cat.available_count} ready
+                          {formatMoney(price, currency)}{' '}
+                          <span className="text-slate-400">(≈ {formatMoney(altPrice, altCurrency)})</span> ·{' '}
+                          {cat.available_count} ready
                         </p>
                       </div>
                       <div className="flex items-center gap-1.5 shrink-0">
@@ -754,21 +759,33 @@ export const GuestPortal: React.FC<GuestPortalProps> = ({
               <div className="pt-2 border-t border-slate-200 space-y-1.5 text-xs">
                 <div className="flex justify-between text-slate-600">
                   <span>Subtotal</span>
-                  <span className="font-mono tabular-nums">{formatMoney(estimatedQuote.subtotal, currency)}</span>
+                  <span className="font-mono tabular-nums text-right">
+                    {formatMoney(estimatedQuote.subtotal, currency)}
+                    <AltAmount amount={estimatedQuote.subtotal} currency={currency} otherAmount={estimatedQuote.alt.subtotal} />
+                  </span>
                 </div>
                 {estimatedQuote.discountAmt > 0 && (
                   <div className="flex justify-between text-[#159A9C] font-semibold">
                     <span>Loyalty ({estimatedQuote.discountPct}%)</span>
-                    <span className="font-mono tabular-nums">- {formatMoney(estimatedQuote.discountAmt, currency)}</span>
+                    <span className="font-mono tabular-nums text-right">
+                      - {formatMoney(estimatedQuote.discountAmt, currency)}
+                      <AltAmount amount={estimatedQuote.discountAmt} currency={currency} otherAmount={estimatedQuote.alt.discountAmt} />
+                    </span>
                   </div>
                 )}
                 <div className="flex justify-between text-sm font-bold text-[#123B50] pt-1">
                   <span>Estimated Total</span>
-                  <span className="font-mono tabular-nums">{formatMoney(estimatedQuote.total, currency)}</span>
+                  <span className="font-mono tabular-nums text-right">
+                    {formatMoney(estimatedQuote.total, currency)}
+                    <AltAmount amount={estimatedQuote.total} currency={currency} otherAmount={estimatedQuote.alt.total} />
+                  </span>
                 </div>
                 <div className="flex justify-between text-slate-500">
                   <span>Optional Deposit</span>
-                  <span className="font-mono tabular-nums">{formatMoney(estimatedQuote.deposit, currency)}</span>
+                  <span className="font-mono tabular-nums text-right">
+                    {formatMoney(estimatedQuote.deposit, currency)}
+                    <AltAmount amount={estimatedQuote.deposit} currency={currency} otherAmount={estimatedQuote.alt.deposit} />
+                  </span>
                 </div>
               </div>
             </Card>
@@ -925,7 +942,18 @@ export const GuestPortal: React.FC<GuestPortalProps> = ({
                     {categories.map((cat) => {
                       const getPrice = (pt: PeriodType) => {
                         const r = cat.rates?.find((x) => x.period_type === pt);
-                        return r ? formatMoney(currency === 'USD' ? r.price_usd : r.price_lkr, currency) : '—';
+                        if (!r) return '—';
+                        const main = currency === 'USD' ? r.price_usd : r.price_lkr;
+                        return (
+                          <>
+                            {formatMoney(main, currency)}
+                            <AltAmount
+                              amount={main}
+                              currency={currency}
+                              otherAmount={currency === 'USD' ? r.price_lkr : r.price_usd}
+                            />
+                          </>
+                        );
                       };
                       return (
                         <tr key={cat.id}>

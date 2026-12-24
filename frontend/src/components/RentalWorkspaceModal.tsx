@@ -30,6 +30,7 @@ import type {
 import { PERIOD_LABELS, PERIOD_TYPES, periodLabel } from '@mashmellow/shared';
 import { lkrToUsd, usdToLkr } from '../lib/currency.ts';
 import { MoneyPairInput } from './ui/MoneyPairInput.tsx';
+import { AltAmount } from './ui/AltAmount.tsx';
 import { fileToCompressedDataUrl, formatDateTime, formatMoney } from '../lib/utils.ts';
 import { Button, FieldLabel, Input, Modal, Select, StatusLabel, Textarea } from './ui/primitives.tsx';
 
@@ -821,7 +822,8 @@ export const RentalWorkspaceModal: React.FC<RentalWorkspaceModalProps> = ({
                 <div>
                   <p className="font-bold text-[#78350F]">
                     {markedPayAtReturn ? 'Pay at Return Reminder' : 'Payment Due on Return'}:{' '}
-                    <span className="font-mono">{formatMoney(due, rental.currency)}</span>
+                    <span className="font-mono">{formatMoney(due, rental.currency)}</span>{' '}
+                    <span className="font-mono text-[11px] opacity-70">(≈ {formatMoney(rental.currency === 'USD' ? due * fxRate : due / fxRate, rental.currency === 'USD' ? 'LKR' : 'USD')})</span>
                   </p>
                   <p className="text-[11px] text-[#92400E]">
                     Collect remaining rental balance when the board comes back.
@@ -1691,36 +1693,42 @@ export const RentalWorkspaceModal: React.FC<RentalWorkspaceModalProps> = ({
                 <p className="text-slate-500">Rental Subtotal</p>
                 <p className="font-mono font-bold text-[#123B50] tabular-nums mt-0.5">
                   {formatMoney(rental.subtotal_amount, rental.currency)}
+                  <AltAmount amount={Number(rental.subtotal_amount)} currency={rental.currency} exchangeRate={fxRate} className="text-left" />
                 </p>
               </div>
               <div>
                 <p className="text-slate-500">Loyalty Discount</p>
                 <p className="font-mono font-bold text-[#159A9C] tabular-nums mt-0.5">
                   - {formatMoney(rental.discount_amount, rental.currency)}
+                  <AltAmount amount={Number(rental.discount_amount)} currency={rental.currency} exchangeRate={fxRate} className="text-left" />
                 </p>
               </div>
               <div>
                 <p className="text-slate-500">Late Fees</p>
                 <p className="font-mono font-bold text-[#D97706] tabular-nums mt-0.5">
                   {formatMoney(rental.late_fee_amount, rental.currency)}
+                  <AltAmount amount={Number(rental.late_fee_amount)} currency={rental.currency} exchangeRate={fxRate} className="text-left" />
                 </p>
               </div>
               <div>
                 <p className="text-slate-500">Damage Fees</p>
                 <p className="font-mono font-bold text-[#DC2626] tabular-nums mt-0.5">
                   {formatMoney(rental.damage_amount, rental.currency)}
+                  <AltAmount amount={Number(rental.damage_amount)} currency={rental.currency} exchangeRate={fxRate} className="text-left" />
                 </p>
               </div>
               <div>
                 <p className="text-slate-500">Total Due</p>
                 <p className="font-mono font-bold text-[#123B50] tabular-nums mt-0.5">
                   {formatMoney(rental.invoice?.total_due ?? rental.total_amount, rental.currency)}
+                  <AltAmount amount={Number(rental.invoice?.total_due ?? rental.total_amount)} currency={rental.currency} exchangeRate={fxRate} className="text-left" />
                 </p>
               </div>
               <div>
                 <p className="text-slate-500">Balance Due</p>
                 <p className="font-mono font-bold text-[#DC2626] tabular-nums mt-0.5">
                   {formatMoney(rental.invoice?.balance_due ?? 0, rental.currency)}
+                  <AltAmount amount={Number(rental.invoice?.balance_due ?? 0)} currency={rental.currency} exchangeRate={fxRate} className="text-left" />
                 </p>
               </div>
             </div>

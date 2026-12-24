@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Download, ShieldCheck, Trash2 } from 'lucide-react';
 import { Button, Card, Input, Select } from './ui/primitives.tsx';
+import { MoneyPairInput } from './ui/MoneyPairInput.tsx';
 
 type DataGroupKey = 'rentals' | 'customers' | 'financials' | 'inspections' | 'boards' | 'categories';
 type DataFilterMode = 'all' | 'weekly' | 'monthly' | 'days' | 'amount' | 'last_n';
@@ -8,6 +9,8 @@ type DataFilterMode = 'all' | 'weekly' | 'monthly' | 'days' | 'amount' | 'last_n
 interface DataManagementPanelProps {
   authToken: string;
   isOwner: boolean;
+  /** LKR per 1 USD, for the linked LKR box next to the amount filter. */
+  exchangeRate?: number;
   onDataChanged?: () => void;
 }
 
@@ -25,6 +28,7 @@ const ACTIVITY_GROUP_KEYS: DataGroupKey[] = ['rentals', 'customers', 'financials
 export const DataManagementPanel: React.FC<DataManagementPanelProps> = ({
   authToken,
   isOwner,
+  exchangeRate = 300,
   onDataChanged,
 }) => {
   const [selectedGroups, setSelectedGroups] = useState<DataGroupKey[]>([...ACTIVITY_GROUP_KEYS]);
@@ -309,12 +313,13 @@ export const DataManagementPanel: React.FC<DataManagementPanelProps> = ({
           {filterMode === 'amount' && (
             <div className="flex flex-wrap items-center gap-2 pt-1 text-xs text-slate-700">
               <span>Over</span>
-              <Input
-                type="number"
+              <MoneyPairInput
                 min={0}
                 step="0.01"
                 value={amountValue}
-                onChange={(e) => setAmountValue(e.target.value)}
+                onChange={setAmountValue}
+                currency="USD"
+                exchangeRate={exchangeRate}
                 className="w-28 h-8 text-xs font-mono bg-white"
               />
               <span>USD equivalent (applies to rentals, bills, deposits, inspections &amp; customers)</span>

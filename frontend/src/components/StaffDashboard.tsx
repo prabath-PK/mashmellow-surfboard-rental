@@ -34,6 +34,7 @@ import type {
   SurfboardCategory,
 } from '@mashmellow/shared';
 import { periodLabel } from '@mashmellow/shared';
+import { MoneyPairInput } from './ui/MoneyPairInput.tsx';
 import { formatDateTime, formatMoney } from '../lib/utils.ts';
 import { Button, Card, EmptyState, FieldLabel, Input, Modal, Select, StatusLabel } from './ui/primitives.tsx';
 import { PWAInstallButton } from './PWAInstallButton.tsx';
@@ -2578,7 +2579,13 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <FieldLabel>Security Deposit ({approvingReq.currency})</FieldLabel>
-                <Input type="number" value={approveDeposit} onChange={(e) => setApproveDeposit(e.target.value)} />
+                <MoneyPairInput
+                  min="0"
+                  value={approveDeposit}
+                  onChange={setApproveDeposit}
+                  currency={approvingReq.currency}
+                  exchangeRate={Number(summary?.exchangeRate) || 300}
+                />
               </div>
               <div className="flex items-end">
                 <p className="text-xs text-slate-600 pb-2">

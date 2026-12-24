@@ -29,6 +29,7 @@ import type {
 } from '@mashmellow/shared';
 import { periodLabel } from '@mashmellow/shared';
 import { lkrToUsd, usdToLkr } from '../lib/currency.ts';
+import { MoneyPairInput } from './ui/MoneyPairInput.tsx';
 import { formatDateTime, formatMoney } from '../lib/utils.ts';
 import { applyThemeConfig, DEFAULT_THEME, normalizeThemeConfig } from '../lib/theme.ts';
 import { Button, Card, FieldLabel, Input, Modal, Select, StatusLabel, Textarea } from './ui/primitives.tsx';
@@ -685,6 +686,7 @@ export const OwnerAdmin: React.FC<OwnerAdminProps> = ({
         <DataManagementPanel
           authToken={authToken}
           isOwner={isOwner}
+          exchangeRate={activeExchangeRate}
           onDataChanged={() => loadAdmin()}
         />
       )}
@@ -1461,12 +1463,15 @@ export const OwnerAdmin: React.FC<OwnerAdminProps> = ({
                       setTiersDraft(next);
                     }}
                   />
-                  <Input
-                    type="number"
-                    value={t.min_usd}
-                    onChange={(e) => {
+                  <MoneyPairInput
+                    min="0"
+                    title="Minimum lifetime spend in USD"
+                    value={String(t.min_usd)}
+                    currency="USD"
+                    exchangeRate={activeExchangeRate}
+                    onChange={(v) => {
                       const next = [...tiersDraft];
-                      next[idx] = { ...t, min_usd: Number(e.target.value) };
+                      next[idx] = { ...t, min_usd: Number(v) };
                       setTiersDraft(next);
                     }}
                   />
