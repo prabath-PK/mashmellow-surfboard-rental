@@ -31,6 +31,7 @@ import { PERIOD_LABELS, PERIOD_TYPES, periodLabel } from '@mashmellow/shared';
 import { lkrToUsd, usdToLkr } from '../lib/currency.ts';
 import { MoneyPairInput } from './ui/MoneyPairInput.tsx';
 import { AltAmount } from './ui/AltAmount.tsx';
+import { InvoiceWhatsAppPanel } from './InvoiceWhatsAppPanel.tsx';
 import { fileToCompressedDataUrl, formatDateTime, formatMoney } from '../lib/utils.ts';
 import { Button, FieldLabel, Input, Modal, Select, StatusLabel, Textarea } from './ui/primitives.tsx';
 
@@ -132,14 +133,12 @@ export const RentalWorkspaceModal: React.FC<RentalWorkspaceModalProps> = ({
   const [adjType, setAdjType] = useState('EARLY_RETURN');
   const [adjAmount, setAdjAmount] = useState('0');
   const [adjReason, setAdjReason] = useState('');
-  const [invoiceWhatsappReady, setInvoiceWhatsappReady] = useState<{ waLink: string; message: string } | null>(null);
 
   useEffect(() => {
     setActiveTab(initialTab);
     setError('');
     setSuccessMsg('');
     setWhatsappBanner(null);
-    setInvoiceWhatsappReady(null);
     setReleasingItemId(null);
     setSwappingItem(null);
     setSwapNewBoardId('');
@@ -429,48 +428,6 @@ export const RentalWorkspaceModal: React.FC<RentalWorkspaceModalProps> = ({
       if (data.whatsapp?.waLink) {
         setWhatsappBanner({ waLink: data.whatsapp.waLink, message: data.whatsapp.message });
       }
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleSendInvoicePdfWhatsApp = async () => {
-    if (!rental.invoice) return;
-    setBusy(true);
-    setError('');
-    try {
-      const pdfUrl = `${window.location.origin}${import.meta.env.BASE_URL}api/public/rentals/${rental.guest_access_token}/invoice.pdf`;
-      const boardsSummary = rental.items.map((it) => `${it.board_number} (${it.length_ft})`).join(', ');
-      const totalDue = Number(rental.invoice.total_due ?? rental.total_amount ?? 0);
-      const balanceDue = Number(rental.invoice.balance_due ?? 0);
-      const statusLine = balanceDue <= 0 ? 'Status: PAID IN FULL' : `Balance Due: ${formatMoney(balanceDue, rental.currency)}`;
-      const message = [
-        `Hi ${rental.customer.full_name}, here is your Mashmellow Surfboard Rental PDF invoice.`,
-        `Invoice: ${rental.invoice.invoice_number} (${rental.rental_code})`,
-        `Boards: ${boardsSummary}`,
-        `Total: ${formatMoney(totalDue, rental.currency)} | ${statusLine}`,
-        `PDF Invoice: ${pdfUrl}`,
-      ].join('\n');
-
-      const resp = await authedFetch('/api/whatsapp/send', {
-        method: 'POST',
-        body: JSON.stringify({
-          customerId: rental.customer.id,
-          rentalId: rental.id,
-          eventType: 'INVOICE_PDF',
-          message,
-        }),
-      });
-      const data = await resp.json();
-      if (!resp.ok) {
-        setError(data.error || 'Could not prepare WhatsApp invoice.');
-      } else if (data.whatsapp?.waLink) {
-        const prepared = { waLink: data.whatsapp.waLink, message: data.whatsapp.message };
-        setInvoiceWhatsappReady(prepared);
-        setWhatsappBanner(prepared);
-      }
-    } catch {
-      setError('Could not prepare WhatsApp invoice link.');
     } finally {
       setBusy(false);
     }
@@ -1848,8 +1805,8 @@ export const RentalWorkspaceModal: React.FC<RentalWorkspaceModalProps> = ({
                     Invoice {rental.invoice?.invoice_number} — {rental.invoice?.finalized_at ? 'Finalized & Locked' : 'Draft / Open'}
                   </p>
                   <p className="text-slate-600 mt-0.5">
-                    Finalizing locks an immutable financial record, accrues lifetime loyalty USD spend, and prepares the WhatsApp PDF
-                    link.
+                    Finalizing locks an immutable financial record and accrues lifetime loyalty USD spend. Then send the PDF to the
+                    guest with Send via WhatsApp.
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -1859,14 +1816,9 @@ export const RentalWorkspaceModal: React.FC<RentalWorkspaceModalProps> = ({
                         <FileText className="w-4 h-4 text-[#159A9C]" />
                         View PDF Invoice
                       </Button>
-                      <Button
-                        size="sm"
-                        onClick={handleSendInvoicePdfWhatsApp}
-                        disabled={busy || !rental.customer.whatsapp_e164}
-                        className="bg-[#16A34A] hover:bg-[#15803D] text-white"
-                      >
-                        <MessageCircle className="w-4 h-4" />
-                        Send PDF to WhatsApp
+                      <Button size="sm" variant="outline" onClick={downloadProtectedPdf}>
+                        <Download className="w-4 h-4 text-[#159A9C]" />
+                        Download PDF
                       </Button>
                     </>
                   )}
@@ -1879,28 +1831,7 @@ export const RentalWorkspaceModal: React.FC<RentalWorkspaceModalProps> = ({
                 </div>
               </div>
 
-              {invoiceWhatsappReady && (
-                <div className="rounded-lg border border-[#16A34A]/35 bg-[#16A34A]/10 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs text-[#263238]">
-                  <span>
-                    PDF invoice ready for <strong className="font-mono">{rental.customer.whatsapp_e164}</strong>. Open WhatsApp to send the PDF link, or download the file to attach directly.
-                  </span>
-                  <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    <Button size="sm" variant="outline" onClick={downloadProtectedPdf}>
-                      <Download className="w-3.5 h-3.5" />
-                      Download PDF
-                    </Button>
-                    <a
-                      href={invoiceWhatsappReady.waLink}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#16A34A] px-3 py-2 text-xs font-semibold text-white hover:bg-[#15803D] whitespace-nowrap"
-                    >
-                      Open in WhatsApp
-                      <ExternalLink className="w-3.5 h-3.5" />
-                    </a>
-                  </div>
-                </div>
-              )}
+              {rental.invoice && <InvoiceWhatsAppPanel invoiceId={rental.invoice.id} authToken={authToken} />}
             </div>
           </div>
         )}

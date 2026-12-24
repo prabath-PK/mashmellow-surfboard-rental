@@ -434,7 +434,101 @@ export function initSchemaAndSeed(): void {
     WHERE first_name = '' AND last_name = '' AND trim(full_name) != ''
   `);
 
+  migrateWhatsApp();
   seedInitialData();
+  grantWhatsAppInvoicePermissionOnce();
+}
+
+/**
+ * WhatsApp Cloud API: guest consent on the customer record, one row per
+ * message sent, and the status webhooks Meta posts back (stored once each, so
+ * a repeated webhook changes nothing).
+ */
+function migrateWhatsApp(): void {
+  const customerCols = db.prepare('PRAGMA table_info(customers)').all() as Array<{ name: string }>;
+  const addCustomerCol = (name: string, ddl: string) => {
+    if (!customerCols.some((c) => c.name === name)) db.exec(`ALTER TABLE customers ADD COLUMN ${ddl}`);
+  };
+  addCustomerCol(
+    'whatsapp_consent',
+    "whatsapp_consent TEXT NOT NULL DEFAULT 'UNKNOWN' CHECK (whatsapp_consent IN ('UNKNOWN','OPTED_IN','OPTED_OUT'))",
+  );
+  addCustomerCol('whatsapp_consent_at', 'whatsapp_consent_at TEXT');
+  addCustomerCol('whatsapp_consent_source', "whatsapp_consent_source TEXT NOT NULL DEFAULT ''");
+  addCustomerCol('whatsapp_consent_by', "whatsapp_consent_by TEXT NOT NULL DEFAULT ''");
+
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS whatsapp_messages (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      business_id INTEGER NOT NULL DEFAULT 1,
+      rental_id INTEGER REFERENCES rentals(id) ON DELETE SET NULL,
+      invoice_id INTEGER REFERENCES invoices(id) ON DELETE SET NULL,
+      customer_id INTEGER REFERENCES customers(id) ON DELETE SET NULL,
+      message_type TEXT NOT NULL DEFAULT 'INVOICE',
+      recipient_e164 TEXT NOT NULL,
+      template_name TEXT NOT NULL DEFAULT '',
+      template_language TEXT NOT NULL DEFAULT '',
+      document_filename TEXT NOT NULL DEFAULT '',
+      document_sha256 TEXT NOT NULL DEFAULT '',
+      document_path TEXT,
+      document_deleted_at TEXT,
+      meta_media_id TEXT,
+      meta_media_deleted_at TEXT,
+      meta_message_id TEXT UNIQUE,
+      request_key TEXT,
+      status TEXT NOT NULL DEFAULT 'PENDING'
+        CHECK (status IN ('PENDING','ACCEPTED','SENT','DELIVERED','READ','FAILED','UNKNOWN')),
+      error_code TEXT,
+      error_message TEXT,
+      sent_by INTEGER,
+      sent_by_name TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      accepted_at TEXT,
+      sent_at TEXT,
+      delivered_at TEXT,
+      read_at TEXT,
+      failed_at TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_whatsapp_messages_invoice ON whatsapp_messages(invoice_id);
+    CREATE INDEX IF NOT EXISTS idx_whatsapp_messages_status ON whatsapp_messages(status);
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_whatsapp_messages_request_key
+      ON whatsapp_messages(invoice_id, request_key) WHERE request_key IS NOT NULL;
+
+    CREATE TABLE IF NOT EXISTS whatsapp_webhook_events (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      business_id INTEGER NOT NULL DEFAULT 1,
+      event_key TEXT NOT NULL UNIQUE,
+      event_type TEXT NOT NULL,
+      meta_message_id TEXT,
+      status TEXT,
+      payload_json TEXT NOT NULL DEFAULT '{}',
+      matched_message_id INTEGER,
+      received_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_whatsapp_webhook_events_msg ON whatsapp_webhook_events(meta_message_id);
+  `);
+}
+
+/**
+ * The "Send Invoices via WhatsApp" permission arrived after the roles were
+ * set up. Give it to Manager once (Counter Staff stays off); after that the
+ * owner's choices in Role Permissions are left alone.
+ */
+function grantWhatsAppInvoicePermissionOnce(): void {
+  const flag = 'migration:whatsapp_send_invoice_permission';
+  if (db.prepare('SELECT 1 FROM system_settings WHERE key = ?').get(flag)) return;
+  const manager = db.prepare("SELECT id, permissions_json FROM staff_roles WHERE name = 'MANAGER'").get() as
+    | { id: number; permissions_json: string }
+    | undefined;
+  if (manager) {
+    const perms = JSON.parse(manager.permissions_json) as string[];
+    if (!perms.includes('whatsapp:send_invoice')) {
+      perms.push('whatsapp:send_invoice');
+      db.prepare('UPDATE staff_roles SET permissions_json = ? WHERE id = ?').run(JSON.stringify(perms), manager.id);
+    }
+  }
+  db.prepare("INSERT INTO system_settings (key, value_json) VALUES (?, 'true')").run(flag);
 }
 
 /**
@@ -576,7 +670,6 @@ function seedInitialData(): void {
         enabled: true,
         auto_send_confirmation: true,
         auto_send_handover: true,
-        auto_send_invoice: true,
       }),
     );
   }

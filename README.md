@@ -44,7 +44,8 @@ The demo opens without a login and runs on built-in sample data, so you can expl
 
 ### Notifications
 - Live updates across all open screens (new QR requests, returns, status changes).
-- WhatsApp messages for confirmations, handovers and invoices, sent automatically through the WhatsApp Business Cloud API when configured, or prepared for staff to send.
+- **Send via WhatsApp** on a finalized invoice: the actual PDF is sent as a document from the shop's business number through Meta's official WhatsApp Cloud API, with an approved template. Staff check the guest, number, amount and a PDF preview first; delivery and read receipts appear in the invoice's message history. Guest consent and STOP opt-outs are respected. Setup: [docs/whatsapp-setup.md](docs/whatsapp-setup.md).
+- Reminders and confirmations open a prepared WhatsApp message for staff to send from their own phone.
 
 ### Administration
 - Staff accounts with Owner, Manager and Staff roles and permissions; sign-in by password or a personal 4-digit PIN.
@@ -91,7 +92,7 @@ Settings are read from a `.env` file in the project root. Copy [.env.example](.e
 | `REQUIRE_POS_AUTH` | Set to `true` to require sign-in during development. |
 | `SESSION_SECRET` | Key for signing staff sessions (16+ characters). Set it in production so sessions survive restarts. |
 | `APP_URL` | Public address of the app, used in QR codes and guest links. |
-| `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID` | WhatsApp Business Cloud API credentials for sending messages automatically. |
+| `META_WHATSAPP_ACCESS_TOKEN`, `META_WHATSAPP_PHONE_NUMBER_ID`, `META_WHATSAPP_BUSINESS_ACCOUNT_ID`, `META_WHATSAPP_APP_SECRET`, `META_WHATSAPP_WEBHOOK_VERIFY_TOKEN`, `META_WHATSAPP_API_VERSION`, `WHATSAPP_INVOICE_TEMPLATE_NAME`, `WHATSAPP_TEMPLATE_LANGUAGE` | WhatsApp Business Cloud API, for sending invoice PDFs from the business number. Server-only secrets. See [docs/whatsapp-setup.md](docs/whatsapp-setup.md). The older `WHATSAPP_ACCESS_TOKEN` / `WHATSAPP_PHONE_NUMBER_ID` names still work but are deprecated. |
 | `PORT` | Server port (default `3000`). |
 | `DATA_DIR` | Folder for the database and uploads (default `database/data`). Point it at a persistent disk on a server. |
 
@@ -107,6 +108,7 @@ Run from the project root:
 | `npm run build` | Build the frontend into `frontend/dist/`. |
 | `npm start` | Start the server. With `NODE_ENV=production` it serves the built frontend. |
 | `npm run lint` | Type-check all packages. |
+| `npm test` | Run the automated tests (throwaway database and a fake WhatsApp API; nothing is sent). |
 
 ## Project structure
 

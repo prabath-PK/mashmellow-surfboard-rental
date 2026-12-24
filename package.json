@@ -15,7 +15,8 @@
     "build": "npm run build -w @mashmellow/frontend",
     "preview": "npm run preview -w @mashmellow/frontend",
     "clean": "npm run clean -w @mashmellow/frontend",
-    "lint": "npm run lint --workspaces --if-present"
+    "lint": "npm run lint --workspaces --if-present",
+    "test": "npm run test -w @mashmellow/backend"
   },
   "devDependencies": {
     "typescript": "^7.0.2"

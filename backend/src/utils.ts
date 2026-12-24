@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { db, UPLOADS_DIR } from '@mashmellow/database';
 import type { Currency, LoyaltyTier, PeriodType } from '@mashmellow/shared';
+import { normalizePhoneE164 } from '@mashmellow/shared';
 
 export function getSetting<T>(key: string, fallback: T): T {
   const row = db.prepare('SELECT value_json FROM system_settings WHERE key = ?').get(key) as
@@ -69,32 +70,10 @@ export function getLatestExchangeRate(): number {
   return row?.rate ?? 300;
 }
 
+/** Validates a WhatsApp number and returns it in E.164 (see shared/phone.ts for the rules). */
 export function normalizeWhatsApp(raw: string, defaultCountryCode = '94'): { valid: boolean; e164: string; error?: string } {
-  const cleaned = raw.trim().replace(/[\s\-().]/g, '');
-  if (!cleaned) {
-    return { valid: false, e164: '', error: 'WhatsApp number is required.' };
-  }
-
-  let digits = '';
-  if (cleaned.startsWith('+')) {
-    digits = cleaned.slice(1);
-  } else if (cleaned.startsWith('00')) {
-    digits = cleaned.slice(2);
-  } else if (cleaned.startsWith('0')) {
-    digits = `${defaultCountryCode}${cleaned.slice(1)}`;
-  } else {
-    digits = cleaned;
-  }
-
-  if (!/^\d{8,15}$/.test(digits)) {
-    return {
-      valid: false,
-      e164: '',
-      error: 'Enter a valid WhatsApp number with country code (e.g. +94771234567 or 0771234567).',
-    };
-  }
-
-  return { valid: true, e164: `+${digits}` };
+  const check = normalizePhoneE164(raw, defaultCountryCode);
+  return { valid: check.valid, e164: check.e164, error: check.error };
 }
 
 export function calculateLoyaltyTier(lifetimeUsd: number): LoyaltyTier {

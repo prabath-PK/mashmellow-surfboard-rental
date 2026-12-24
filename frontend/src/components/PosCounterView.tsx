@@ -170,6 +170,7 @@ export const PosCounterView: React.FC<PosCounterViewProps> = ({
   const [notes, setNotes] = useState('');
   const [termsAccepted, setTermsAccepted] = useState(true);
   const [privacyConsent, setPrivacyConsent] = useState(true);
+  const [whatsappOptIn, setWhatsappOptIn] = useState(false);
 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -453,6 +454,7 @@ export const PosCounterView: React.FC<PosCounterViewProps> = ({
         passport_or_id: passportOrId.trim(),
         id_photo_data_url: idPhotoPreview,
         privacy_consent: privacyConsent,
+        whatsapp_opt_in: whatsappOptIn,
         update_if_exists: true,
       }),
     });
@@ -1413,6 +1415,15 @@ export const PosCounterView: React.FC<PosCounterViewProps> = ({
                         className="mt-0.5 h-4 w-4 rounded border-slate-300 accent-[#159A9C]"
                       />
                       <span>Guest consented to storing check-in &amp; WhatsApp details for rental safety and invoicing.</span>
+                    </label>
+                    <label className="flex items-start gap-2 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={whatsappOptIn}
+                        onChange={(e) => setWhatsappOptIn(e.target.checked)}
+                        className="mt-0.5 h-4 w-4 rounded border-slate-300 accent-[#16A34A]"
+                      />
+                      <span>Guest agreed to receive their invoice and rental updates on WhatsApp (optional).</span>
                     </label>
                   </div>
                 </div>

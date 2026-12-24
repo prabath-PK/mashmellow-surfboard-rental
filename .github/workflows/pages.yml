@@ -28,6 +28,10 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Type-check and run tests (fake WhatsApp API, nothing is sent)
+        run: |
+          npm run lint
+          npm test
       - name: Build frontend for /mashmellow-surfboard-rental/
         run: npm run build
         env:

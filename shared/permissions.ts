@@ -11,6 +11,7 @@ export const STAFF_PERMISSIONS = [
   { key: 'customers:manage', label: 'Customers & Loyalty' },
   { key: 'inspections:manage', label: 'Handover & Return Inspections' },
   { key: 'billing:manage', label: 'Payments, Deposits & Refunds' },
+  { key: 'whatsapp:send_invoice', label: 'Send Invoices via WhatsApp' },
   { key: 'reports:view', label: 'Financial & Utilization Reports' },
   { key: 'settings:view', label: 'View Owner Admin (read-only)' },
 ] as const;

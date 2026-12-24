@@ -95,6 +95,7 @@ export const GuestPortal: React.FC<GuestPortalProps> = ({
   const [notes, setNotes] = useState('');
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [privacyConsent, setPrivacyConsent] = useState(false);
+  const [whatsappOptIn, setWhatsappOptIn] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const [submittedRequest, setSubmittedRequest] = useState<{ requestCode: string; whatsappE164: string } | null>(null);
@@ -291,6 +292,7 @@ export const GuestPortal: React.FC<GuestPortalProps> = ({
           passport_or_id: passportOrId.trim(),
           id_photo_data_url: idPhotoPreview,
           privacy_consent: privacyConsent,
+          whatsapp_opt_in: whatsappOptIn,
           terms_accepted: termsAccepted,
           period_type: periodType,
           currency,
@@ -695,6 +697,17 @@ export const GuestPortal: React.FC<GuestPortalProps> = ({
                         className="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#159A9C] accent-[#159A9C]"
                       />
                       <span>I consent to storing my check-in & WhatsApp details for rental safety and invoicing.</span>
+                    </label>
+                    <label className="flex items-start gap-2 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={whatsappOptIn}
+                        onChange={(e) => setWhatsappOptIn(e.target.checked)}
+                        className="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#16A34A] accent-[#16A34A]"
+                      />
+                      <span>
+                        Optional: send my invoice and rental updates to me on WhatsApp. Reply STOP at any time to stop messages.
+                      </span>
                     </label>
                   </div>
 

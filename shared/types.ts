@@ -1,8 +1,13 @@
+import type { WhatsAppConsent } from './whatsapp.ts';
+
 export type Currency = 'USD' | 'LKR';
 /** Rental period. 'CUSTOM' is the Half-day period; see periods.ts for names and order. */
 export type PeriodType = 'HOURLY' | 'DAILY' | 'WEEKLY' | 'CUSTOM';
 export * from './periods.ts';
 export * from './permissions.ts';
+export * from './countries.ts';
+export * from './phone.ts';
+export * from './whatsapp.ts';
 export type BoardStatus = 'AVAILABLE' | 'RESERVED' | 'RENTED' | 'MAINTENANCE' | 'RETIRED';
 export type RequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CONVERTED';
 export type RentalStatus = 'ALLOCATED' | 'ACTIVE' | 'PARTIAL_RETURN' | 'COMPLETED' | 'CANCELLED';
@@ -124,6 +129,12 @@ export interface Customer {
   passport_or_id: string;
   id_photo_path: string;
   privacy_consent: boolean;
+  /** Whether the guest agreed to receive WhatsApp messages from the business. */
+  whatsapp_consent?: WhatsAppConsent;
+  whatsapp_consent_at?: string | null;
+  /** How consent was given or withdrawn, e.g. GUEST_CHECKIN, POS, STAFF_CONFIRMED, WHATSAPP_REPLY. */
+  whatsapp_consent_source?: string;
+  whatsapp_consent_by?: string;
   created_at: string;
   lifetime_qualifying_usd?: number;
   current_tier_name?: string;

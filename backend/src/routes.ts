@@ -35,11 +35,17 @@ import {
 import { getCategoriesWithRatesAndCounts, getCustomerWithLoyalty, getRentalDetailById, getRentalDetailByToken } from './queries.ts';
 import { generateInvoicePdfBuffer } from './pdf.ts';
 import { sendOrPrepareWhatsApp } from './whatsapp.ts';
+import { isSendingConfigured } from './whatsapp/config.ts';
+import { whatsappApiRouter } from './whatsapp/routes.ts';
+import { recordSignupConsent } from './whatsapp/store.ts';
 import { broadcastEvent } from './ws.ts';
 import type { Currency, PeriodType, RentalRequestItemInput, StaffRoleName } from '@mashmellow/shared';
 import { hasPermission, PERIOD_TYPES, periodLabel, STAFF_PERMISSION_KEYS, STAFF_PERMISSIONS } from '@mashmellow/shared';
 
 export const apiRouter = express.Router();
+
+// Invoice sending over the WhatsApp Cloud API, consent and WhatsApp settings.
+apiRouter.use(whatsappApiRouter);
 
 // ---------------------------------------------------------------------------
 // 1. AUTHENTICATION & FIRST-RUN OWNER SETUP
@@ -589,6 +595,7 @@ apiRouter.post('/public/requests', (req, res) => {
         'image/jpeg',
       );
     }
+    recordSignupConsent(customerId, body.whatsapp_opt_in, 'GUEST_CHECKIN', fullName, null);
 
     // Enrich category names
     const enrichedItems = validItems.map((it) => {
@@ -751,6 +758,14 @@ apiRouter.get('/public/rentals/:token/invoice.pdf', async (req, res) => {
     res.status(404).json({ error: 'Invoice not found.' });
     return;
   }
+  // The guest pass link is not a permanent invoice URL: it stops serving the
+  // PDF 30 days after the invoice is finalized.
+  const finalizedAt = rental.invoice?.finalized_at ? Date.parse(`${rental.invoice.finalized_at.replace(' ', 'T')}Z`) : NaN;
+  if (Number.isFinite(finalizedAt) && Date.now() - finalizedAt > 30 * 24 * 3600 * 1000) {
+    res.status(410).json({ error: 'This invoice link has expired. Please ask the shop to send your invoice again.' });
+    return;
+  }
+  res.setHeader('Cache-Control', 'private, no-store');
   try {
     const pdfBuffer = await generateInvoicePdfBuffer(rental);
     res.setHeader('Content-Type', 'application/pdf');
@@ -2941,22 +2956,9 @@ apiRouter.post('/rentals/:id/finalize-invoice', requireStaffAuth, requirePermiss
       return { rental: getRentalDetailById(rentalId)!, loyaltyUpdated: true, loyalty };
     });
 
-    const baseUrl = process.env.APP_URL && !process.env.APP_URL.includes('MY_APP_URL')
-      ? process.env.APP_URL
-      : `${req.protocol}://${req.get('host')}`;
-    const pdfUrl = `${baseUrl}/api/public/rentals/${out.rental.guest_access_token}/invoice.pdf`;
-
-    const whatsapp = await sendOrPrepareWhatsApp({
-      customerId: out.rental.customer.id,
-      whatsappE164: out.rental.customer.whatsapp_e164,
-      eventType: 'FINAL_INVOICE',
-      title: 'Final Invoice Issued',
-      message: `Mahalo ${out.rental.customer.full_name}! Your Mashmellow Surf invoice ${out.rental.invoice?.invoice_number} is finalized. Total: ${out.rental.currency} ${out.rental.total_amount}. Loyalty Tier: ${out.rental.customer.current_tier_name} (${out.rental.customer.discount_percent}% off next rental). PDF Invoice: ${pdfUrl}`,
-      payload: { rentalId, pdfUrl },
-    });
-
+    // Nothing is sent automatically: staff send the PDF with "Send via WhatsApp".
     broadcastEvent('rental:updated', { rentalId });
-    res.json({ rental: out.rental, whatsapp, pdfUrl });
+    res.json({ rental: out.rental });
   } catch (err) {
     res.status(400).json({ error: err instanceof Error ? err.message : 'Could not finalize invoice.' });
   }
@@ -2981,7 +2983,7 @@ apiRouter.get('/invoices/:id/pdf', requireStaffAuth, async (req, res) => {
   res.send(buf);
 });
 
-apiRouter.post('/whatsapp/send', requireStaffAuth, async (req, res) => {
+apiRouter.post('/whatsapp/send', requireStaffAuth, requirePermission('rentals:manage'), async (req, res) => {
   const { customerId, rentalId, eventType, message } = req.body ?? {};
   const cust = getCustomerWithLoyalty(Number(customerId));
   if (!cust) {
@@ -3043,6 +3045,7 @@ apiRouter.post('/customers', requireStaffAuth, requirePermission('customers:mana
     id_photo_data_url,
     privacy_consent,
     update_if_exists,
+    whatsapp_opt_in,
   } = req.body ?? {};
   const shop = getSetting('shop_profile', { default_country_code: '94' });
   const norm = normalizeWhatsApp(String(whatsapp ?? ''), shop.default_country_code);
@@ -3132,6 +3135,7 @@ apiRouter.post('/customers', requireStaffAuth, requirePermission('customers:mana
         );
       }
       logAudit(req.staffUser!.id, req.staffUser!.name, 'CUSTOMER_UPDATED', 'customers', existing.id, { whatsapp: norm.e164 }, req.ip);
+      recordSignupConsent(existing.id, whatsapp_opt_in, 'POS', req.staffUser!.name, req.staffUser!.id);
     });
     res.json({ customer: getCustomerWithLoyalty(existing.id), updated: true });
     return;
@@ -3167,6 +3171,7 @@ apiRouter.post('/customers', requireStaffAuth, requirePermission('customers:mana
     }
     db.prepare('INSERT INTO loyalty_accounts (customer_id) VALUES (?)').run(cid);
     logAudit(req.staffUser!.id, req.staffUser!.name, 'CUSTOMER_CREATED', 'customers', cid, { whatsapp: norm.e164 }, req.ip);
+    recordSignupConsent(cid, whatsapp_opt_in, 'POS', req.staffUser!.name, req.staffUser!.id);
     return cid;
   });
 
@@ -3984,7 +3989,7 @@ apiRouter.get('/admin/overview', requireStaffAuth, requirePermission('settings:v
     shopProfile,
     whatsappConfig,
     themeConfig,
-    whatsappCloudConfigured: Boolean(process.env.WHATSAPP_ACCESS_TOKEN && process.env.WHATSAPP_PHONE_NUMBER_ID),
+    whatsappCloudConfigured: isSendingConfigured(),
     devBypass: isDevModeBypassActive(),
     roles,
     availablePermissions: AVAILABLE_STAFF_PERMISSIONS,

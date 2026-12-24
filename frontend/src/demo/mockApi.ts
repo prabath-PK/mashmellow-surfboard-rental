@@ -38,6 +38,53 @@ function findApiPath(input: RequestInfo | URL): { path: string; query: string } 
   return { path: url.pathname.slice(idx), query: url.search };
 }
 
+// WhatsApp sending needs the real server and Meta credentials, so the demo
+// shows it as "not set up" instead of an error.
+function demoWhatsAppResponse(path: string): unknown {
+  const inv = /^\/api\/invoices\/(\d+)\/whatsapp$/.exec(path);
+  if (inv) {
+    return {
+      invoiceId: Number(inv[1]),
+      invoiceNumber: '',
+      finalized: true,
+      amount: 0,
+      balanceDue: 0,
+      currency: 'USD',
+      customerId: 0,
+      customerName: 'Guest',
+      storedNumber: '',
+      phone: { valid: true, e164: '' },
+      consent: 'UNKNOWN',
+      consentAt: null,
+      consentSource: '',
+      configured: false,
+      blockers: ['Demo mode: sending invoices on WhatsApp works only on your own server with Meta WhatsApp credentials.'],
+      canSend: true,
+      canManageConsent: false,
+      isOwner: true,
+      templateName: '',
+      templateLanguage: 'en',
+      messages: [],
+    };
+  }
+  if (path === '/api/admin/whatsapp/status') {
+    return {
+      env: { accessToken: false, phoneNumberId: false, businessAccountId: false, appSecret: false, webhookVerifyToken: false },
+      usingLegacyVariables: false,
+      configured: false,
+      apiVersion: 'v26.0',
+      templateName: '',
+      templateLanguage: 'en',
+      templateSource: 'default',
+      connection: { checkedAt: null, ok: null, displayPhoneNumber: null, verifiedName: null, qualityRating: null, error: null },
+      template: null,
+      webhook: { callbackPath: '/api/whatsapp/webhook', verifiedAt: null, lastReceivedAt: null, lastRejectedAt: null },
+      retention: { pdfDays: 30, mediaDays: 7 },
+    };
+  }
+  return null;
+}
+
 export function installDemoApi(): void {
   const realFetch = window.fetch.bind(window);
 
@@ -52,6 +99,9 @@ export function installDemoApi(): void {
     const anyQuery = Object.entries(fixtures).find(([k]) => k.startsWith(`${method} ${api.path}?`))?.[1];
     const hit = exact ?? pathOnly ?? anyQuery;
     if (hit) return fromFixture(hit);
+
+    const demoWhatsApp = method === 'GET' ? demoWhatsAppResponse(api.path) : null;
+    if (demoWhatsApp) return json(200, demoWhatsApp);
 
     if (method !== 'GET') return json(403, { error: READ_ONLY_MESSAGE });
     return json(404, { error: 'This information is not included in the demo.' });

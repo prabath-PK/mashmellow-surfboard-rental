@@ -37,6 +37,7 @@ import type {
 import { hasPermission, periodLabel } from '@mashmellow/shared';
 import { MoneyPairInput } from './ui/MoneyPairInput.tsx';
 import { SourceTag } from './ui/SourceTag.tsx';
+import { WHATSAPP_UPDATED_EVENT } from './InvoiceWhatsAppPanel.tsx';
 import { formatDateTime, formatMoney } from '../lib/utils.ts';
 import { Button, Card, EmptyState, FieldLabel, Input, Modal, Select, StatusLabel } from './ui/primitives.tsx';
 import { PWAInstallButton } from './PWAInstallButton.tsx';
@@ -257,6 +258,9 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
         }
         if (msg.event === 'staff:permissions-updated') {
           refreshMyPermissions();
+        }
+        if (msg.event === 'whatsapp:updated') {
+          window.dispatchEvent(new CustomEvent(WHATSAPP_UPDATED_EVENT, { detail: msg.payload ?? {} }));
         }
         if (msg.event === 'settings:updated') {
           if (msg.payload?.themeConfig) applyThemeConfig(msg.payload.themeConfig);

@@ -30,6 +30,7 @@ import type {
 import { periodLabel } from '@mashmellow/shared';
 import { lkrToUsd, usdToLkr } from '../lib/currency.ts';
 import { MoneyPairInput } from './ui/MoneyPairInput.tsx';
+import { WhatsAppSettingsPanel } from './WhatsAppSettingsPanel.tsx';
 import { formatDateTime, formatMoney } from '../lib/utils.ts';
 import { applyThemeConfig, DEFAULT_THEME, normalizeThemeConfig } from '../lib/theme.ts';
 import { Button, Card, FieldLabel, Input, Modal, Select, StatusLabel, Textarea } from './ui/primitives.tsx';
@@ -91,7 +92,6 @@ export const OwnerAdmin: React.FC<OwnerAdminProps> = ({
     enabled: true,
     auto_send_confirmation: true,
     auto_send_handover: true,
-    auto_send_invoice: true,
   });
   const [themeDraft, setThemeDraft] = useState<ThemeConfig>(DEFAULT_THEME);
   const [rolesDraft, setRolesDraft] = useState<StaffRoleRecord[]>([]);
@@ -155,7 +155,6 @@ export const OwnerAdmin: React.FC<OwnerAdminProps> = ({
           enabled: true,
           auto_send_confirmation: true,
           auto_send_handover: true,
-          auto_send_invoice: true,
         },
       );
       if (json.themeConfig) {
@@ -512,6 +511,7 @@ export const OwnerAdmin: React.FC<OwnerAdminProps> = ({
 
       {/* 1. BUSINESS PROFILE & SHOP SETTINGS */}
       {section === 'settings' && (
+        <>
         <form onSubmit={handleSaveSettings} className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <Card className="lg:col-span-7 p-6 space-y-4">
             <h3 className="text-sm font-bold text-[#123B50] flex items-center gap-2">
@@ -632,12 +632,9 @@ export const OwnerAdmin: React.FC<OwnerAdminProps> = ({
           <Card className="lg:col-span-5 p-6 space-y-4 h-fit">
             <h3 className="text-sm font-bold text-[#123B50]">WhatsApp &amp; Messaging Automation</h3>
             <div className="rounded-lg border border-slate-200 bg-[#F5F7F6] p-3 text-xs text-[#263238]">
-              WhatsApp Cloud API:{' '}
-              <strong className="text-[#123B50]">
-                {data.whatsappCloudConfigured
-                  ? 'Connected via server credentials'
-                  : 'Manual wa.me link sharing fallback active'}
-              </strong>
+              Reminders and confirmations open a prepared wa.me message for staff to send. Invoice PDFs are sent from the
+              business number through the WhatsApp Cloud API:{' '}
+              <strong className="text-[#123B50]">{data.whatsappCloudConfigured ? 'ready' : 'not set up yet'}</strong> (see below).
             </div>
 
             <div className="space-y-3 text-xs">
@@ -680,21 +677,11 @@ export const OwnerAdmin: React.FC<OwnerAdminProps> = ({
                 />
               </label>
 
-              <label className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 p-3 cursor-pointer">
-                <div>
-                  <span className="font-semibold text-[#123B50] block">Auto-send Final Invoice</span>
-                  <span className="text-slate-500">Send receipt link when return &amp; settlement completes</span>
-                </div>
-                <input
-                  type="checkbox"
-                  checked={Boolean(whatsappDraft.auto_send_invoice)}
-                  onChange={(e) => setWhatsappDraft({ ...whatsappDraft, auto_send_invoice: e.target.checked })}
-                  className="h-4 w-4 accent-[#159A9C]"
-                />
-              </label>
             </div>
           </Card>
         </form>
+        <WhatsAppSettingsPanel authToken={authToken} isOwner={isOwner} />
+        </>
       )}
 
       {/* 2. LIGHT & DARK THEME */}

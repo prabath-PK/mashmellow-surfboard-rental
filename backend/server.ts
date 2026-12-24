@@ -4,7 +4,8 @@ import path from 'node:path';
 import express from 'express';
 import { createServer as createViteServer } from 'vite';
 import { initSchemaAndSeed } from '@mashmellow/database';
-import { apiRouter } from './src/routes.ts';
+import { createApiApp } from './src/app.ts';
+import { scheduleRetention } from './src/whatsapp/admin.ts';
 import { attachWebSocketServer } from './src/ws.ts';
 
 const rootDir = path.resolve(import.meta.dirname, '..');
@@ -13,15 +14,8 @@ const frontendDir = path.join(rootDir, 'frontend');
 async function bootstrap() {
   initSchemaAndSeed();
 
-  const app = express();
-  app.set('trust proxy', 1);
-  app.use(express.json({ limit: '10mb' }));
-
-  app.get('/api/health', (_req, res) => {
-    res.json({ ok: true });
-  });
-
-  app.use('/api', apiRouter);
+  const app = createApiApp(express());
+  scheduleRetention();
 
   const server = http.createServer(app);
   attachWebSocketServer(server);
