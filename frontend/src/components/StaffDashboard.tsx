@@ -2751,6 +2751,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
         open={categoryEditorState.open}
         category={categoryEditorState.category}
         authToken={authToken}
+        exchangeRate={Number(summary?.exchangeRate) || 300}
         onClose={() => setCategoryEditorState({ open: false, category: null })}
         onSaved={loadAll}
       />
@@ -2783,6 +2784,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
         open={bulkCategoryEditorOpen}
         selectedCategories={selectedCategories}
         authToken={authToken}
+        exchangeRate={Number(summary?.exchangeRate) || 300}
         onClose={() => setBulkCategoryEditorOpen(false)}
         onSaved={async (count) => {
           setSelectedCategoryIds([]);

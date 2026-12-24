@@ -3,6 +3,7 @@ import { Trash2 } from 'lucide-react';
 import type { BoardStatus, PeriodType, Surfboard, SurfboardCategory } from '@mashmellow/shared';
 import { PERIOD_DURATION_HINTS, PERIOD_LABELS } from '@mashmellow/shared';
 import { Button, FieldLabel, Input, Modal, Select, Textarea } from './ui/primitives.tsx';
+import { lkrToUsd, usdToLkr } from '../lib/currency.ts';
 
 const periodWithHint = (p: PeriodType) => `${PERIOD_LABELS[p]} (${PERIOD_DURATION_HINTS[p]})`;
 
@@ -266,14 +267,30 @@ interface CategoryEditorModalProps {
   open: boolean;
   category: SurfboardCategory | null;
   authToken: string;
+  /** Active USD -> LKR rate; USD and LKR inputs convert into each other with it. */
+  exchangeRate: number;
   onClose: () => void;
   onSaved: () => Promise<void> | void;
 }
+
+// Each money field and its partner in the other currency.
+const RATE_CURRENCY_PAIRS = {
+  price_usd: { other: 'price_lkr', toLkr: true },
+  price_lkr: { other: 'price_usd', toLkr: false },
+  late_fee_per_hour_usd: { other: 'late_fee_per_hour_lkr', toLkr: true },
+  late_fee_per_hour_lkr: { other: 'late_fee_per_hour_usd', toLkr: false },
+} as const;
+type RateMoneyField = keyof typeof RATE_CURRENCY_PAIRS;
+
+const isMoneyField = (field: string): field is RateMoneyField => field in RATE_CURRENCY_PAIRS;
+const convertPair = (field: RateMoneyField, value: string, rate: number) =>
+  RATE_CURRENCY_PAIRS[field].toLkr ? usdToLkr(value, rate) : lkrToUsd(value, rate);
 
 export const CategoryEditorModal: React.FC<CategoryEditorModalProps> = ({
   open,
   category,
   authToken,
+  exchangeRate,
   onClose,
   onSaved,
 }) => {
@@ -326,9 +343,26 @@ export const CategoryEditorModal: React.FC<CategoryEditorModalProps> = ({
   const updateRateField = (idx: number, field: keyof RateDraft, value: string) => {
     setRates((prev) => {
       const next = [...prev];
-      next[idx] = { ...next[idx], [field]: value };
+      const row: RateDraft = { ...next[idx], [field]: value };
+      if (isMoneyField(field)) {
+        const other = RATE_CURRENCY_PAIRS[field].other;
+        const converted = convertPair(field, value, exchangeRate);
+        if (value.trim() === '' || converted !== '') row[other] = converted;
+      }
+      next[idx] = row;
       return next;
     });
+  };
+
+  const handleDepositUsd = (val: string) => {
+    setDepositUsd(val);
+    const lkr = usdToLkr(val, exchangeRate);
+    if (val.trim() === '' || lkr !== '') setDepositLkr(lkr);
+  };
+  const handleDepositLkr = (val: string) => {
+    setDepositLkr(val);
+    const usd = lkrToUsd(val, exchangeRate);
+    if (val.trim() === '' || usd !== '') setDepositUsd(usd);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -450,7 +484,7 @@ export const CategoryEditorModal: React.FC<CategoryEditorModalProps> = ({
               type="number"
               step="0.01"
               value={depositUsd}
-              onChange={(e) => setDepositUsd(e.target.value)}
+              onChange={(e) => handleDepositUsd(e.target.value)}
             />
           </div>
           <div>
@@ -459,7 +493,7 @@ export const CategoryEditorModal: React.FC<CategoryEditorModalProps> = ({
               type="number"
               step="1"
               value={depositLkr}
-              onChange={(e) => setDepositLkr(e.target.value)}
+              onChange={(e) => handleDepositLkr(e.target.value)}
             />
           </div>
           <div>
@@ -476,6 +510,9 @@ export const CategoryEditorModal: React.FC<CategoryEditorModalProps> = ({
 
         <div className="space-y-2">
           <FieldLabel>Rental & Late-Fee Rate Schedule</FieldLabel>
+          <p className="text-[11px] text-slate-500">
+            USD and LKR are linked at 1 USD = {exchangeRate} LKR: type either one and the other is converted.
+          </p>
           <div className="overflow-x-auto border border-slate-200 rounded-lg">
             <table className="w-full text-xs text-left">
               <thead className="bg-[#F5F7F6] border-b border-slate-200 text-slate-600">
@@ -1018,10 +1055,27 @@ const makeInitialBulkRates = (): BulkRateRowDraft[] => [
   { period_type: 'WEEKLY', label: periodWithHint('WEEKLY'), apply_price_usd: false, price_usd: '', apply_price_lkr: false, price_lkr: '', apply_late_usd: false, late_fee_per_hour_usd: '', apply_late_lkr: false, late_fee_per_hour_lkr: '', apply_grace: false, grace_minutes: '' },
 ];
 
+// Which "apply" checkbox belongs to each money field, and which checkboxes move together.
+const BULK_APPLY_FLAG = {
+  price_usd: 'apply_price_usd',
+  price_lkr: 'apply_price_lkr',
+  late_fee_per_hour_usd: 'apply_late_usd',
+  late_fee_per_hour_lkr: 'apply_late_lkr',
+} as const;
+type BulkMoneyFlag = (typeof BULK_APPLY_FLAG)[RateMoneyField];
+const BULK_FLAG_PARTNER: Record<BulkMoneyFlag, BulkMoneyFlag> = {
+  apply_price_usd: 'apply_price_lkr',
+  apply_price_lkr: 'apply_price_usd',
+  apply_late_usd: 'apply_late_lkr',
+  apply_late_lkr: 'apply_late_usd',
+};
+
 interface BulkCategoryEditorModalProps {
   open: boolean;
   selectedCategories: SurfboardCategory[];
   authToken: string;
+  /** Active USD -> LKR rate; USD and LKR inputs convert into each other with it. */
+  exchangeRate: number;
   onClose: () => void;
   onSaved: (updatedCount: number) => Promise<void> | void;
 }
@@ -1030,6 +1084,7 @@ export const BulkCategoryEditorModal: React.FC<BulkCategoryEditorModalProps> = (
   open,
   selectedCategories,
   authToken,
+  exchangeRate,
   onClose,
   onSaved,
 }) => {
@@ -1062,9 +1117,35 @@ export const BulkCategoryEditorModal: React.FC<BulkCategoryEditorModalProps> = (
   const updateRow = <K extends keyof BulkRateRowDraft>(idx: number, key: K, val: BulkRateRowDraft[K]) => {
     setRates((prev) => {
       const next = [...prev];
-      next[idx] = { ...next[idx], [key]: val };
+      const row: BulkRateRowDraft = { ...next[idx], [key]: val };
+      // Typing in one currency fills and ticks its partner; ticking one ticks both.
+      if (typeof val === 'string' && isMoneyField(key)) {
+        const other = RATE_CURRENCY_PAIRS[key].other;
+        const converted = convertPair(key, val, exchangeRate);
+        if (val.trim() === '' || converted !== '') row[other] = converted;
+        row[BULK_APPLY_FLAG[other]] = row[BULK_APPLY_FLAG[key]];
+      }
+      if (typeof val === 'boolean' && key in BULK_FLAG_PARTNER) {
+        row[BULK_FLAG_PARTNER[key as BulkMoneyFlag]] = val;
+      }
+      next[idx] = row;
       return next;
     });
+  };
+
+  const handleDepositUsd = (val: string) => {
+    setDepositUsd(val);
+    const lkr = usdToLkr(val, exchangeRate);
+    if (val.trim() === '' || lkr !== '') setDepositLkr(lkr);
+  };
+  const handleDepositLkr = (val: string) => {
+    setDepositLkr(val);
+    const usd = lkrToUsd(val, exchangeRate);
+    if (val.trim() === '' || usd !== '') setDepositUsd(usd);
+  };
+  const toggleDeposit = (checked: boolean) => {
+    setApplyDepositUsd(checked);
+    setApplyDepositLkr(checked);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -1153,17 +1234,17 @@ export const BulkCategoryEditorModal: React.FC<BulkCategoryEditorModalProps> = (
           </div>
           <div className="rounded-lg border border-slate-200 p-3 space-y-2">
             <label className="flex items-center gap-2 text-xs font-semibold text-[#123B50] cursor-pointer">
-              <input type="checkbox" checked={applyDepositUsd} onChange={(e) => setApplyDepositUsd(e.target.checked)} className="h-4 w-4 accent-[#159A9C]" />
+              <input type="checkbox" checked={applyDepositUsd} onChange={(e) => toggleDeposit(e.target.checked)} className="h-4 w-4 accent-[#159A9C]" />
               Deposit (USD)
             </label>
-            <Input type="number" step="0.01" min="0" placeholder="50" value={depositUsd} onChange={(e) => setDepositUsd(e.target.value)} disabled={!applyDepositUsd} required={applyDepositUsd} className="text-xs font-mono" />
+            <Input type="number" step="0.01" min="0" placeholder="50" value={depositUsd} onChange={(e) => handleDepositUsd(e.target.value)} disabled={!applyDepositUsd} required={applyDepositUsd} className="text-xs font-mono" />
           </div>
           <div className="rounded-lg border border-slate-200 p-3 space-y-2">
             <label className="flex items-center gap-2 text-xs font-semibold text-[#123B50] cursor-pointer">
-              <input type="checkbox" checked={applyDepositLkr} onChange={(e) => setApplyDepositLkr(e.target.checked)} className="h-4 w-4 accent-[#159A9C]" />
+              <input type="checkbox" checked={applyDepositLkr} onChange={(e) => toggleDeposit(e.target.checked)} className="h-4 w-4 accent-[#159A9C]" />
               Deposit (LKR)
             </label>
-            <Input type="number" step="1" min="0" placeholder="15000" value={depositLkr} onChange={(e) => setDepositLkr(e.target.value)} disabled={!applyDepositLkr} required={applyDepositLkr} className="text-xs font-mono" />
+            <Input type="number" step="1" min="0" placeholder="15000" value={depositLkr} onChange={(e) => handleDepositLkr(e.target.value)} disabled={!applyDepositLkr} required={applyDepositLkr} className="text-xs font-mono" />
           </div>
           <div className="rounded-lg border border-slate-200 p-3 space-y-2">
             <label className="flex items-center gap-2 text-xs font-semibold text-[#123B50] cursor-pointer">

@@ -28,6 +28,7 @@ import type {
   ThemeMode,
 } from '@mashmellow/shared';
 import { periodLabel } from '@mashmellow/shared';
+import { lkrToUsd, usdToLkr } from '../lib/currency.ts';
 import { formatDateTime, formatMoney } from '../lib/utils.ts';
 import { applyThemeConfig, DEFAULT_THEME, normalizeThemeConfig } from '../lib/theme.ts';
 import { Button, Card, FieldLabel, Input, Modal, Select, StatusLabel, Textarea } from './ui/primitives.tsx';
@@ -1710,17 +1711,8 @@ const RateRow: React.FC<{
   onSave: (id: number, updates: Record<string, number>) => void;
 }> = ({ rate, exchangeRate, disabled, onSave }) => {
   // USD and LKR are linked both ways through the active exchange rate.
-  const rateOk = Number.isFinite(exchangeRate) && exchangeRate > 0;
-  const calcLkr = (usdVal: string) => {
-    const parsed = Number(usdVal);
-    if (!Number.isFinite(parsed) || parsed < 0 || !rateOk) return '';
-    return String(Math.round(parsed * exchangeRate));
-  };
-  const calcUsd = (lkrVal: string) => {
-    const parsed = Number(lkrVal);
-    if (!Number.isFinite(parsed) || parsed < 0 || !rateOk) return '';
-    return String(Math.round((parsed / exchangeRate) * 100) / 100);
-  };
+  const calcLkr = (usdVal: string) => usdToLkr(usdVal, exchangeRate);
+  const calcUsd = (lkrVal: string) => lkrToUsd(lkrVal, exchangeRate);
   const linked = (
     setSelf: (v: string) => void,
     setOther: (v: string) => void,
