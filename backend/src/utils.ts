@@ -16,6 +16,50 @@ export function getSetting<T>(key: string, fallback: T): T {
   }
 }
 
+// Booking numbers: two-digit year, month letter (A = January ... L = December),
+// then a number that keeps counting through the month and restarts at 001 next
+// month, e.g. 26A001, 26A002 ... 26B001. Requests and walk-in rentals share
+// the counter; a rental opened from a request keeps the request's number.
+const MONTH_LETTERS = 'ABCDEFGHIJKL';
+export const BOOKING_CODE_PATTERN = /^\d{2}[A-L]\d{3,}$/;
+
+export function bookingCodePrefix(date = new Date()): string {
+  return `${String(date.getFullYear()).slice(-2)}${MONTH_LETTERS[date.getMonth()]}`;
+}
+
+function isBookingCodeTaken(code: string): boolean {
+  return Boolean(
+    db
+      .prepare(
+        `SELECT 1 FROM rental_requests WHERE request_code = ?
+         UNION ALL SELECT 1 FROM rentals WHERE rental_code = ? LIMIT 1`,
+      )
+      .get(code, code),
+  );
+}
+
+/** Takes the next booking number for this month. Call inside the transaction that saves it. */
+export function nextBookingCode(date = new Date()): string {
+  const prefix = bookingCodePrefix(date);
+  for (;;) {
+    db.prepare(
+      `INSERT INTO code_sequences (prefix, last_value) VALUES (?, 1)
+       ON CONFLICT(prefix) DO UPDATE SET last_value = last_value + 1`,
+    ).run(prefix);
+    const { last_value } = db.prepare('SELECT last_value FROM code_sequences WHERE prefix = ?').get(prefix) as {
+      last_value: number;
+    };
+    const code = `${prefix}${String(last_value).padStart(3, '0')}`;
+    if (!isBookingCodeTaken(code)) return code;
+  }
+}
+
+/** The rental number for a request being handed over: the request's own number when possible. */
+export function rentalCodeForRequest(requestCode: string): string {
+  const taken = db.prepare('SELECT 1 FROM rentals WHERE rental_code = ?').get(requestCode);
+  return BOOKING_CODE_PATTERN.test(requestCode) && !taken ? requestCode : nextBookingCode();
+}
+
 export function getLatestExchangeRate(): number {
   const row = db
     .prepare(
@@ -330,7 +374,7 @@ export function syncRentalTotalsAndInvoice(rentalId: number): void {
     | undefined;
 
   if (!existingInv) {
-    const invNo = `INV-${rental.rental_code.replace('RNT-', '')}`;
+    const invNo = `INV-${rental.rental_code.replace(/^RNT-/, '')}`;
     db.prepare(
       `INSERT INTO invoices (
         invoice_number, rental_id, customer_id, currency, exchange_rate_lkr_per_usd,

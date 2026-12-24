@@ -754,7 +754,7 @@ export const RentalWorkspaceModal: React.FC<RentalWorkspaceModalProps> = ({
     <Modal
       open={true}
       onClose={onClose}
-      title={`${rental.rental_code} — ${rental.customer.full_name}`}
+      title={`${rental.rental_code}${rental.source === 'QR' ? ' · QR' : rental.source === 'COUNTER' ? ' · Counter' : ''} — ${rental.customer.full_name}`}
       subtitle={`${rental.customer.whatsapp_e164} · ${rental.customer.current_tier_name ?? 'Wave Starter'} (${rental.customer.discount_percent ?? 0}% loyalty)`}
       maxWidthClass="max-w-4xl"
     >

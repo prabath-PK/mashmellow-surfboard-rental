@@ -386,6 +386,14 @@ export function initSchemaAndSeed(): void {
     WHERE expected_return_time IS NULL
   `);
 
+  // Monthly booking-number counters, e.g. prefix '26A' (2026, January) -> last number used.
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS code_sequences (
+      prefix TEXT PRIMARY KEY,
+      last_value INTEGER NOT NULL DEFAULT 0
+    );
+  `);
+
   // Requests saved to the QR Queue by staff at the counter (not by a guest's own QR check-in).
   const requestCols = db.prepare('PRAGMA table_info(rental_requests)').all() as Array<{ name: string }>;
   if (!requestCols.some((c) => c.name === 'source')) {

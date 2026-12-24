@@ -183,10 +183,20 @@ export function getRentalDetailById(rentalId: number): RentalDetail | null {
     .prepare('SELECT id, adjustment_type, amount, reason, created_at FROM rental_adjustments WHERE rental_id = ? ORDER BY id DESC')
     .all(rentalId) as any[];
 
+  // Where the booking came from: the guest's own QR check-in, a counter booking
+  // saved to the QR Queue by staff, or a straight walk-in at the POS.
+  const requestSource = row.request_id
+    ? ((db.prepare('SELECT source FROM rental_requests WHERE id = ?').get(row.request_id) as { source?: string } | undefined)
+        ?.source ?? 'GUEST_QR')
+    : null;
+  const source: RentalDetail['source'] =
+    requestSource === 'GUEST_QR' ? 'QR' : requestSource === 'STAFF_COUNTER' ? 'COUNTER' : 'WALK_IN';
+
   return {
     id: row.id,
     rental_code: row.rental_code,
     request_id: row.request_id,
+    source,
     customer,
     currency: row.currency,
     exchange_rate_lkr_per_usd: row.exchange_rate_lkr_per_usd,

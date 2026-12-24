@@ -304,6 +304,8 @@ export interface RentalDetail {
   id: number;
   rental_code: string;
   request_id: number | null;
+  /** QR: guest's own QR check-in. COUNTER: saved to the QR Queue by staff. WALK_IN: straight from the POS. */
+  source?: 'QR' | 'COUNTER' | 'WALK_IN';
   customer: Customer;
   currency: Currency;
   exchange_rate_lkr_per_usd: number;

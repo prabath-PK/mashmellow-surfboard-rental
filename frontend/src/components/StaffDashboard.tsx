@@ -35,6 +35,7 @@ import type {
 } from '@mashmellow/shared';
 import { hasPermission, periodLabel } from '@mashmellow/shared';
 import { MoneyPairInput } from './ui/MoneyPairInput.tsx';
+import { SourceTag } from './ui/SourceTag.tsx';
 import { formatDateTime, formatMoney } from '../lib/utils.ts';
 import { Button, Card, EmptyState, FieldLabel, Input, Modal, Select, StatusLabel } from './ui/primitives.tsx';
 import { PWAInstallButton } from './PWAInstallButton.tsx';
@@ -886,7 +887,10 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                           className="p-4 space-y-2.5 active:scale-[0.99] transition-transform cursor-pointer"
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <span className="font-mono text-sm font-bold text-[#123B50]">{r.rental_code}</span>
+                            <span className="flex items-center gap-1.5">
+                              <span className="font-mono text-sm font-bold text-[#123B50]">{r.rental_code}</span>
+                              <SourceTag source={r.source} />
+                            </span>
                             <StatusLabel status={r.status} />
                           </div>
                           <div className="flex items-center justify-between gap-2 text-xs">
@@ -962,7 +966,12 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                               }}
                               className="hover:bg-[#F5F7F6]/70 cursor-pointer"
                             >
-                              <td className="py-3 px-4 font-mono font-bold text-[#123B50]">{r.rental_code}</td>
+                              <td className="py-3 px-4">
+                                <div className="flex items-center gap-1.5">
+                                  <span className="font-mono font-bold text-[#123B50]">{r.rental_code}</span>
+                                  <SourceTag source={r.source} />
+                                </div>
+                              </td>
                               <td className="py-3 px-4">
                                 <div className="font-semibold text-[#263238]">{r.customer.full_name}</div>
                                 <div className="text-slate-500 font-mono">{r.customer.whatsapp_e164}</div>
@@ -2342,6 +2351,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                               <div className="min-w-0">
                                 <div className="flex flex-wrap items-center gap-2">
                                   <span className="font-mono font-bold text-[#123B50]">{r.rental_code}</span>
+                                  <SourceTag source={r.source} />
                                   <span className="font-semibold text-[#263238] truncate">{r.customer.full_name}</span>
                                   <StatusLabel status={r.status} />
                                   {Number(r.invoice?.balance_due ?? 0) > 0 && (

@@ -24,8 +24,10 @@ import {
   getLatestExchangeRate,
   getSetting,
   logAudit,
+  nextBookingCode,
   normalizeWhatsApp,
   recalculateCustomerLoyalty,
+  rentalCodeForRequest,
   resolveSafeUploadPath,
   saveBase64Upload,
   syncRentalTotalsAndInvoice,
@@ -600,7 +602,7 @@ apiRouter.post('/public/requests', (req, res) => {
       };
     });
 
-    const reqCode = `REQ-${new Date().getFullYear()}-${String(Math.floor(1000 + Math.random() * 9000))}`;
+    const reqCode = nextBookingCode();
     const rRes = db
       .prepare(
         `INSERT INTO rental_requests (request_code, customer_id, requested_start, requested_end, period_type, currency, items_json, terms_accepted, terms_version, notes, status)
@@ -1533,7 +1535,7 @@ apiRouter.post('/requests', requireStaffAuth, (req: StaffAuthRequest, res) => {
 
   const shop = getSetting('shop_profile', { terms_version: '2026.1' });
   const created = runInTransaction(() => {
-    const reqCode = `REQ-${new Date().getFullYear()}-${String(Math.floor(1000 + Math.random() * 9000))}`;
+    const reqCode = nextBookingCode();
     const r = db
       .prepare(
         `INSERT INTO rental_requests (request_code, customer_id, requested_start, requested_end, period_type, currency, items_json,
@@ -1649,7 +1651,7 @@ apiRouter.post('/requests/:id/approve', requireStaffAuth, requirePermission('req
       }
 
       const loyalty = recalculateCustomerLoyalty(reqRow.customer_id);
-      const rentalCode = `RNT-${new Date().getFullYear()}-${String(Math.floor(1000 + Math.random() * 9000))}`;
+      const rentalCode = rentalCodeForRequest(reqRow.request_code);
       const guestToken = crypto.randomBytes(16).toString('hex');
 
       // Compute suggested deposit from categories if not explicitly provided
@@ -1815,7 +1817,7 @@ apiRouter.post('/rentals', requireStaffAuth, requirePermission('rentals:manage')
       }
 
       recalculateCustomerLoyalty(cust.id);
-      const rentalCode = `RNT-${new Date().getFullYear()}-${String(Math.floor(1000 + Math.random() * 9000))}`;
+      const rentalCode = nextBookingCode();
       const guestToken = crypto.randomBytes(16).toString('hex');
 
       const rRes = db
