@@ -51,6 +51,10 @@ export type AdminSection =
 interface OwnerAdminProps {
   authToken: string;
   isOwner: boolean;
+  /** 'settings:view': may open the admin sections (read-only unless owner). */
+  canViewSettings?: boolean;
+  /** 'reports:view': may open Reports. */
+  canViewReports?: boolean;
   initialSection?: AdminSection;
   onSessionUpdated?: (token: string, user: StaffUserPublic) => void;
 }
@@ -58,14 +62,22 @@ interface OwnerAdminProps {
 export const OwnerAdmin: React.FC<OwnerAdminProps> = ({
   authToken,
   isOwner,
+  canViewSettings = true,
+  canViewReports = true,
   initialSection,
   onSessionUpdated,
 }) => {
-  const [section, setSection] = useState<AdminSection>(initialSection ?? 'settings');
+  const reportsOnly = !canViewSettings;
+  const [section, setSection] = useState<AdminSection>(reportsOnly ? 'reports' : initialSection ?? 'settings');
 
   useEffect(() => {
-    if (initialSection) setSection(initialSection);
-  }, [initialSection]);
+    if (reportsOnly) setSection('reports');
+    else if (initialSection) setSection(initialSection);
+  }, [initialSection, reportsOnly]);
+
+  useEffect(() => {
+    if (section === 'reports' && !canViewReports && !reportsOnly) setSection('settings');
+  }, [section, canViewReports, reportsOnly]);
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState('');
@@ -159,8 +171,10 @@ export const OwnerAdmin: React.FC<OwnerAdminProps> = ({
   };
 
   useEffect(() => {
+    // Without 'settings:view' the admin data is not loaded at all; only Reports is shown.
+    if (reportsOnly) return;
     loadAdmin();
-  }, [authToken]);
+  }, [authToken, reportsOnly]);
 
   const authedJson = async (url: string, method: string, body: unknown) => {
     setError('');
@@ -419,6 +433,10 @@ export const OwnerAdmin: React.FC<OwnerAdminProps> = ({
     }
   };
 
+  if (reportsOnly) {
+    return canViewReports ? <ReportsPanel authToken={authToken} /> : null;
+  }
+
   if (loading || !data) {
     return <div className="py-12 text-center text-sm text-slate-500">Loading administration workspace...</div>;
   }
@@ -446,7 +464,9 @@ export const OwnerAdmin: React.FC<OwnerAdminProps> = ({
                 ['reports', 'Reports'],
                 ['data', 'Data'],
               ] as const
-            ).map(([k, label]) => (
+            )
+              .filter(([k]) => k !== 'reports' || canViewReports)
+              .map(([k, label]) => (
               <button
                 key={k}
                 type="button"
@@ -1062,6 +1082,7 @@ export const OwnerAdmin: React.FC<OwnerAdminProps> = ({
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
                 Control which operations Manager and Counter Staff roles can perform. Owner always retains full access.
+                Saved changes apply straight away to anyone signed in with that role.
               </p>
             </div>
 

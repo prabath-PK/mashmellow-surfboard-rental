@@ -33,7 +33,7 @@ import type {
   Surfboard,
   SurfboardCategory,
 } from '@mashmellow/shared';
-import { periodLabel } from '@mashmellow/shared';
+import { hasPermission, periodLabel } from '@mashmellow/shared';
 import { MoneyPairInput } from './ui/MoneyPairInput.tsx';
 import { formatDateTime, formatMoney } from '../lib/utils.ts';
 import { Button, Card, EmptyState, FieldLabel, Input, Modal, Select, StatusLabel } from './ui/primitives.tsx';
@@ -86,6 +86,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
   const [damageTypes, setDamageTypes] = useState<DamageType[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [shopBrandName, setShopBrandName] = useState('Mashmellow POS');
+  const [fxRate, setFxRate] = useState(300);
   const [loading, setLoading] = useState(true);
 
   // Filters
@@ -167,15 +168,17 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
 
   const loadAll = useCallback(async () => {
     try {
+      // The summary needs 'dashboard:view'; without it the other tabs still load.
+      const canSeeSummary = hasPermission(user, 'dashboard:view');
       const [sumR, reqR, renR, invR, custR] = await Promise.all([
-        authedFetch('/api/dashboard/summary'),
+        canSeeSummary ? authedFetch('/api/dashboard/summary') : Promise.resolve(null),
         authedFetch('/api/requests'),
         authedFetch('/api/rentals'),
         authedFetch('/api/inventory'),
         authedFetch('/api/customers'),
       ]);
       const [sumD, reqD, renD, invD, custD] = await Promise.all([
-        sumR.json(),
+        sumR && sumR.ok ? sumR.json() : Promise.resolve(null),
         reqR.json(),
         renR.json(),
         invR.json(),
@@ -192,7 +195,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
     } finally {
       setLoading(false);
     }
-  }, [authedFetch]);
+  }, [authedFetch, user]);
 
   const loadBranding = useCallback(async () => {
     try {
@@ -200,15 +203,38 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
       const data = await resp.json();
       if (data?.theme) applyThemeConfig(data.theme);
       if (data?.shop?.shop_name) setShopBrandName(data.shop.shop_name);
+      if (Number(data?.exchangeRate) > 0) setFxRate(Number(data.exchangeRate));
     } catch {
       // silent
     }
   }, []);
 
+  // Re-read this user's role and permissions after the owner changes them,
+  // so tabs appear or disappear without signing in again.
+  const refreshMyPermissions = useCallback(async () => {
+    if (user.id <= 0) return; // dev-mode and passcode owners always have full access
+    const resp = await authedFetch('/api/auth/me');
+    if (!resp.ok) return;
+    const json = await resp.json().catch(() => null);
+    const next = json?.user as StaffUserPublic | undefined;
+    if (!next) return;
+    const changed = next.role !== user.role || [...next.permissions].sort().join() !== [...user.permissions].sort().join();
+    if (changed) onSessionUpdated?.(authToken, next);
+  }, [authToken, authedFetch, onSessionUpdated, user]);
+
   useEffect(() => {
     loadAll();
     loadBranding();
   }, [loadAll, loadBranding]);
+
+  // Also check when the tab comes back into view (e.g. a tablet left asleep).
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') refreshMyPermissions();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [refreshMyPermissions]);
 
   useEffect(() => {
     // The GitHub Pages demo has no server to push live updates.
@@ -227,6 +253,9 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
         ) {
           loadAll();
         }
+        if (msg.event === 'staff:permissions-updated') {
+          refreshMyPermissions();
+        }
         if (msg.event === 'settings:updated') {
           if (msg.payload?.themeConfig) applyThemeConfig(msg.payload.themeConfig);
           if (msg.payload?.shopProfile?.shop_name) setShopBrandName(msg.payload.shopProfile.shop_name);
@@ -237,7 +266,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
       }
     };
     return () => ws.close();
-  }, [loadAll, loadBranding]);
+  }, [loadAll, loadBranding, refreshMyPermissions]);
 
   const anyModalOpen = Boolean(
     selectedRental ||
@@ -573,23 +602,34 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
     );
   }, [customers, customerSearch]);
 
-  const canAccessAdmin = user.role === 'OWNER' || user.role === 'MANAGER';
+  // Tabs and buttons follow the role's permissions (Owner Admin > Users & Roles).
+  const can = (permission: string) => hasPermission(user, permission);
+  const canEditFleet = can('inventory:manage');
+  const canOpenAdmin = can('settings:view') || can('reports:view');
   const pendingRequests = useMemo(() => requests.filter((r) => r.status === 'PENDING'), [requests]);
   const activeCount = useMemo(
     () => rentals.filter((r) => ['ALLOCATED', 'ACTIVE', 'PARTIAL_RETURN'].includes(r.status)).length,
     [rentals],
   );
 
-  const navItems: Array<{ key: NavTab; label: string; icon: React.ReactNode }> = [
-    { key: 'summary', label: 'Summary', icon: <CalendarDays className="w-4 h-4" /> },
-    { key: 'pos', label: 'POS Counter', icon: <CreditCard className="w-4 h-4" /> },
-    { key: 'rentals', label: `Active (${activeCount})`, icon: <ClipboardCheck className="w-4 h-4" /> },
-    { key: 'requests', label: `QR Queue (${pendingRequests.length})`, icon: <Bell className="w-4 h-4" /> },
-    { key: 'inventory', label: `Fleet (${boards.length})`, icon: <Package className="w-4 h-4" /> },
-    { key: 'customers', label: 'Customers', icon: <Users className="w-4 h-4" /> },
-    { key: 'overview', label: 'Metrics', icon: <LayoutDashboard className="w-4 h-4" /> },
-    ...(canAccessAdmin ? [{ key: 'admin' as NavTab, label: 'Owner Admin', icon: <Settings className="w-4 h-4" /> }] : []),
+  const allNavItems: Array<{ key: NavTab; label: string; icon: React.ReactNode; permission: string | null }> = [
+    { key: 'summary', label: 'Summary', icon: <CalendarDays className="w-4 h-4" />, permission: 'dashboard:view' },
+    { key: 'pos', label: 'POS Counter', icon: <CreditCard className="w-4 h-4" />, permission: 'rentals:manage' },
+    { key: 'rentals', label: `Active (${activeCount})`, icon: <ClipboardCheck className="w-4 h-4" />, permission: 'rentals:manage' },
+    { key: 'requests', label: `QR Queue (${pendingRequests.length})`, icon: <Bell className="w-4 h-4" />, permission: 'requests:manage' },
+    { key: 'inventory', label: `Fleet (${boards.length})`, icon: <Package className="w-4 h-4" />, permission: 'inventory:view' },
+    { key: 'customers', label: 'Customers', icon: <Users className="w-4 h-4" />, permission: 'customers:manage' },
+    { key: 'overview', label: 'Metrics', icon: <LayoutDashboard className="w-4 h-4" />, permission: 'dashboard:view' },
+    { key: 'admin', label: 'Owner Admin', icon: <Settings className="w-4 h-4" />, permission: canOpenAdmin ? null : '*' },
   ];
+  const navItems = allNavItems.filter((item) => item.permission === null || can(item.permission));
+  const allowedTabs = navItems.map((item) => item.key).join(',');
+
+  // If permissions change (or the default tab isn't allowed), move to the first allowed tab.
+  useEffect(() => {
+    const allowed = allowedTabs.split(',').filter(Boolean) as NavTab[];
+    if (allowed.length > 0 && !allowed.includes(tab)) setTab(allowed[0]);
+  }, [allowedTabs, tab]);
 
   return (
     <div className="min-h-[100dvh] bg-[#F5F7F6] text-[#263238] flex flex-col lg:flex-row pb-[calc(5.25rem+env(safe-area-inset-bottom))] lg:pb-0">
@@ -1093,7 +1133,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                           <option value="MAINTENANCE">Maintenance</option>
                           <option value="RETIRED">Retired</option>
                         </Select>
-                        {canAccessAdmin && (
+                        {canEditFleet && (
                           <Button
                             size="sm"
                             onClick={() => setBoardEditorState({ open: true, board: null })}
@@ -1105,7 +1145,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                         )}
                       </div>
                     ) : (
-                      canAccessAdmin && (
+                      canEditFleet && (
                         <Button size="sm" onClick={() => setCategoryEditorState({ open: true, category: null })}>
                           <Plus className="w-4 h-4" />
                           Add Category
@@ -1156,7 +1196,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                           </div>
 
                           <div className="flex flex-wrap items-center gap-2">
-                            {canAccessAdmin && (
+                            {canEditFleet && (
                               <div className="flex items-center gap-1.5">
                                 <Select
                                   value={bulkBoardCatId}
@@ -1296,7 +1336,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                                 {b.length_ft} · {b.volume_liters}L · {b.fin_setup}
                               </p>
                               <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
-                                {canAccessAdmin && (
+                                {canEditFleet && (
                                   <Button
                                     size="sm"
                                     variant="outline"
@@ -1383,7 +1423,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                                     <StatusLabel status={b.status} />
                                   </td>
                                   <td className="py-2 px-4 text-right whitespace-nowrap space-x-2.5">
-                                    {canAccessAdmin && (
+                                    {canEditFleet && (
                                       <button
                                         type="button"
                                         onClick={() => setBoardEditorState({ open: true, board: b })}
@@ -1421,7 +1461,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                     </>
                   ) : (
                     <div className="space-y-3">
-                      {canAccessAdmin && categories.length > 0 && (
+                      {canEditFleet && categories.length > 0 && (
                         <div
                           className={`rounded-xl border px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs ${
                             selectedCategoryIds.length > 0
@@ -1475,7 +1515,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                             >
                               <div className="flex items-start justify-between gap-3">
                                 <div className="flex items-start gap-2.5 min-w-0">
-                                  {canAccessAdmin && (
+                                  {canEditFleet && (
                                     <input
                                       type="checkbox"
                                       checked={checked}
@@ -1497,7 +1537,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                                     </p>
                                   </div>
                                 </div>
-                                {canAccessAdmin && (
+                                {canEditFleet && (
                                   <Button
                                     size="sm"
                                     variant="outline"
@@ -1985,10 +2025,12 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
               )}
 
               {/* OWNER ADMIN */}
-              {tab === 'admin' && canAccessAdmin && (
+              {tab === 'admin' && canOpenAdmin && (
                 <OwnerAdmin
                   authToken={authToken}
                   isOwner={user.role === 'OWNER'}
+                  canViewSettings={can('settings:view')}
+                  canViewReports={can('reports:view')}
                   initialSection={adminInitialSection}
                   onSessionUpdated={onSessionUpdated}
                 />
@@ -2584,7 +2626,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                   value={approveDeposit}
                   onChange={setApproveDeposit}
                   currency={approvingReq.currency}
-                  exchangeRate={Number(summary?.exchangeRate) || 300}
+                  exchangeRate={fxRate}
                 />
               </div>
               <div className="flex items-end">
@@ -2728,7 +2770,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                 </Button>
               </div>
 
-              {canAccessAdmin && (
+              {can('settings:view') && (
                 <div className="pt-2 border-t border-slate-100">
                   <Button variant="outline" size="sm" onClick={openQrSettingsTab} className="w-full">
                     <Settings className="w-3.5 h-3.5" />
@@ -2758,7 +2800,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
         open={categoryEditorState.open}
         category={categoryEditorState.category}
         authToken={authToken}
-        exchangeRate={Number(summary?.exchangeRate) || 300}
+        exchangeRate={fxRate}
         onClose={() => setCategoryEditorState({ open: false, category: null })}
         onSaved={loadAll}
       />
@@ -2769,7 +2811,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
         selectedBoards={selectedFleetBoards}
         categories={categories}
         authToken={authToken}
-        canEditDetails={canAccessAdmin}
+        canEditDetails={canEditFleet}
         onClose={() => setBulkBoardEditorOpen(false)}
         onSaved={async (count) => {
           setSelectedFleetBoardIds([]);
@@ -2791,7 +2833,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
         open={bulkCategoryEditorOpen}
         selectedCategories={selectedCategories}
         authToken={authToken}
-        exchangeRate={Number(summary?.exchangeRate) || 300}
+        exchangeRate={fxRate}
         onClose={() => setBulkCategoryEditorOpen(false)}
         onSaved={async (count) => {
           setSelectedCategoryIds([]);

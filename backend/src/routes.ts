@@ -35,7 +35,7 @@ import { generateInvoicePdfBuffer } from './pdf.ts';
 import { sendOrPrepareWhatsApp } from './whatsapp.ts';
 import { broadcastEvent } from './ws.ts';
 import type { Currency, PeriodType, RentalRequestItemInput, StaffRoleName } from '@mashmellow/shared';
-import { periodLabel } from '@mashmellow/shared';
+import { hasPermission, periodLabel, STAFF_PERMISSION_KEYS, STAFF_PERMISSIONS } from '@mashmellow/shared';
 
 export const apiRouter = express.Router();
 
@@ -52,18 +52,8 @@ function getNormalizedThemeConfig(): { mode: 'light' | 'dark' } {
   return { mode: raw?.mode === 'dark' ? 'dark' : 'light' };
 }
 
-const AVAILABLE_STAFF_PERMISSIONS = [
-  { key: 'dashboard:view', label: 'Dashboard & Metrics' },
-  { key: 'requests:manage', label: 'QR Queue Approval' },
-  { key: 'rentals:manage', label: 'POS Checkout & Rentals' },
-  { key: 'inventory:view', label: 'View Fleet & Boards' },
-  { key: 'inventory:manage', label: 'Edit Fleet & Categories' },
-  { key: 'customers:manage', label: 'Customers & Loyalty' },
-  { key: 'inspections:manage', label: 'Handover & Return Inspections' },
-  { key: 'billing:manage', label: 'Payments, Deposits & Refunds' },
-  { key: 'reports:view', label: 'Financial & Utilization Reports' },
-  { key: 'settings:view', label: 'View Admin Workspace' },
-];
+// Same list the Role Permissions screen and the staff dashboard use.
+const AVAILABLE_STAFF_PERMISSIONS = STAFF_PERMISSIONS;
 
 const LOGIN_WINDOW_MS = 5 * 60 * 1000;
 const LOGIN_MAX_FAILURES = 8;
@@ -786,7 +776,7 @@ apiRouter.get('/uploads/:folder/:filename', requireStaffAuth, (req, res) => {
 // 4. PROTECTED STAFF DASHBOARD & OPERATIONS
 // ---------------------------------------------------------------------------
 
-apiRouter.get('/dashboard/summary', requireStaffAuth, (_req, res) => {
+apiRouter.get('/dashboard/summary', requireStaffAuth, requirePermission('dashboard:view'), (_req, res) => {
   const boardStats = db
     .prepare(
       `SELECT
@@ -991,7 +981,7 @@ apiRouter.get('/dashboard/summary', requireStaffAuth, (_req, res) => {
   });
 });
 
-apiRouter.get('/dashboard/daily-summary', requireStaffAuth, (req, res) => {
+apiRouter.get('/dashboard/daily-summary', requireStaffAuth, requirePermission('dashboard:view'), (req, res) => {
   const serverTodayRow = db.prepare("SELECT date('now') as today").get() as { today: string };
   const serverToday = serverTodayRow.today;
   const rawDate = typeof req.query.date === 'string' && req.query.date.trim() ? req.query.date.trim() : serverToday;
@@ -3208,13 +3198,10 @@ apiRouter.patch('/inventory/bulk', requireStaffAuth, (req: StaffAuthRequest, res
   }
 
   const editingDetails = hasCategory || hasBrand || hasModel || hasLength || hasVolume || hasFin || hasColor;
-  if (
-    editingDetails &&
-    req.staffUser!.role !== 'OWNER' &&
-    !req.staffUser!.permissions.includes('*') &&
-    !req.staffUser!.permissions.includes('inventory:manage')
-  ) {
-    res.status(403).json({ error: 'Permission denied: requires inventory:manage.' });
+  // Status and notes need fleet access; board details need fleet editing.
+  const neededPermission = editingDetails ? 'inventory:manage' : 'inventory:view';
+  if (!hasPermission(req.staffUser, neededPermission)) {
+    res.status(403).json({ error: `Permission denied: requires ${neededPermission}.` });
     return;
   }
 
@@ -3357,13 +3344,10 @@ apiRouter.patch('/inventory/:id', requireStaffAuth, (req: StaffAuthRequest, res)
     fin_setup !== undefined ||
     color !== undefined;
 
-  if (
-    editingDetails &&
-    req.staffUser!.role !== 'OWNER' &&
-    !req.staffUser!.permissions.includes('*') &&
-    !req.staffUser!.permissions.includes('inventory:manage')
-  ) {
-    res.status(403).json({ error: 'Permission denied: requires inventory:manage.' });
+  // Status and notes need fleet access; board details need fleet editing.
+  const neededPermission = editingDetails ? 'inventory:manage' : 'inventory:view';
+  if (!hasPermission(req.staffUser, neededPermission)) {
+    res.status(403).json({ error: `Permission denied: requires ${neededPermission}.` });
     return;
   }
 
@@ -3819,7 +3803,7 @@ apiRouter.get('/inventory/:id/history', requireStaffAuth, (req, res) => {
 // 5. OWNER ADMINISTRATION, PRICING, STAFF, SETTINGS & REPORTS
 // ---------------------------------------------------------------------------
 
-apiRouter.get('/admin/overview', requireStaffAuth, (_req, res) => {
+apiRouter.get('/admin/overview', requireStaffAuth, requirePermission('settings:view'), (_req, res) => {
   const categories = getCategoriesWithRatesAndCounts();
   const damageTypes = db.prepare('SELECT * FROM damage_types ORDER BY id ASC').all();
   const exchangeRates = db.prepare('SELECT * FROM exchange_rate_history ORDER BY id DESC LIMIT 15').all();
@@ -3892,15 +3876,7 @@ apiRouter.get('/admin/overview', requireStaffAuth, (_req, res) => {
   });
 });
 
-apiRouter.get('/admin/reports', requireStaffAuth, (req: StaffAuthRequest, res) => {
-  if (
-    req.staffUser!.role !== 'OWNER' &&
-    req.staffUser!.role !== 'MANAGER' &&
-    !req.staffUser!.permissions.includes('*')
-  ) {
-    res.status(403).json({ error: 'Manager or Owner access required for reports.' });
-    return;
-  }
+apiRouter.get('/admin/reports', requireStaffAuth, requirePermission('reports:view'), (req: StaffAuthRequest, res) => {
 
   const periodRaw = String(req.query.period ?? 'monthly').toLowerCase();
   const period: 'daily' | 'weekly' | 'monthly' | 'custom' =
@@ -4917,10 +4893,11 @@ apiRouter.put('/admin/roles/:id', requireStaffAuth, requirePermission('*'), (req
     res.status(400).json({ error: 'Permissions array is required.' });
     return;
   }
-  const allowedKeys = new Set(AVAILABLE_STAFF_PERMISSIONS.map((p) => p.key));
+  const allowedKeys = new Set<string>(STAFF_PERMISSION_KEYS);
   const cleaned = Array.from(new Set(rawPerms.map((p) => String(p)).filter((p) => allowedKeys.has(p))));
   db.prepare('UPDATE staff_roles SET permissions_json = ? WHERE id = ?').run(JSON.stringify(cleaned), roleId);
   logAudit(req.staffUser!.id, req.staffUser!.name, 'ROLE_PERMISSIONS_UPDATED', 'staff_roles', roleId, { role: roleRow.name, permissions: cleaned }, req.ip);
+  broadcastEvent('staff:permissions-updated', { roleId });
   res.json({ ok: true, permissions: cleaned });
 });
 
@@ -5105,6 +5082,7 @@ apiRouter.put('/admin/staff/:id', requireStaffAuth, requirePermission('*'), (req
       },
       req.ip,
     );
+    broadcastEvent('staff:permissions-updated', { userId: id });
     res.json({ ok: true });
   } catch {
     res.status(409).json({ error: 'Another user account already uses that email.' });
@@ -5141,5 +5119,6 @@ apiRouter.patch('/admin/staff/:id', requireStaffAuth, requirePermission('*'), (r
   }
   db.prepare('UPDATE staff_users SET active = ? WHERE id = ?').run(active ? 1 : 0, id);
   logAudit(req.staffUser!.id, req.staffUser!.name, 'STAFF_TOGGLED', 'staff_users', id, { active }, req.ip);
+  broadcastEvent('staff:permissions-updated', { userId: id });
   res.json({ ok: true });
 });

@@ -2,6 +2,7 @@ export type Currency = 'USD' | 'LKR';
 /** Rental period. 'CUSTOM' is the Half-day period; see periods.ts for names and order. */
 export type PeriodType = 'HOURLY' | 'DAILY' | 'WEEKLY' | 'CUSTOM';
 export * from './periods.ts';
+export * from './permissions.ts';
 export type BoardStatus = 'AVAILABLE' | 'RESERVED' | 'RENTED' | 'MAINTENANCE' | 'RETIRED';
 export type RequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CONVERTED';
 export type RentalStatus = 'ALLOCATED' | 'ACTIVE' | 'PARTIAL_RETURN' | 'COMPLETED' | 'CANCELLED';

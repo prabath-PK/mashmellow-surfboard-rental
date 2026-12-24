@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import type { NextFunction, Request, Response } from 'express';
 import { db } from '@mashmellow/database';
 import type { StaffRoleName, StaffUserPublic } from '@mashmellow/shared';
+import { hasPermission } from '@mashmellow/shared';
 
 const EPHEMERAL_SESSION_SECRET = crypto.randomBytes(32).toString('hex');
 
@@ -164,7 +165,7 @@ export function requirePermission(permission: string) {
       res.status(401).json({ error: 'Authentication required.' });
       return;
     }
-    if (user.role === 'OWNER' || user.permissions.includes('*') || user.permissions.includes(permission)) {
+    if (hasPermission(user, permission)) {
       next();
       return;
     }
