@@ -1357,36 +1357,35 @@ export const OwnerAdmin: React.FC<OwnerAdminProps> = ({
                     min="0"
                     step="0.01"
                     value={dmgUsd}
-                    onChange={(e) => setDmgUsd(e.target.value)}
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      setDmgUsd(v);
+                      const lkr = usdToLkr(v, activeExchangeRate);
+                      if (v.trim() === '' || lkr !== '') setDmgLkr(lkr);
+                    }}
                     required
                   />
                 </div>
                 <div>
-                  <div className="flex items-center justify-between gap-1">
-                    <FieldLabel required>LKR Fee</FieldLabel>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const usdVal = Number(dmgUsd);
-                        if (Number.isFinite(usdVal) && usdVal >= 0) {
-                          setDmgLkr(String(Math.round(usdVal * activeExchangeRate)));
-                        }
-                      }}
-                      className="text-[10px] font-semibold text-[#159A9C] hover:underline mb-1.5 cursor-pointer"
-                    >
-                      Auto LKR
-                    </button>
-                  </div>
+                  <FieldLabel required>LKR Fee</FieldLabel>
                   <Input
                     type="number"
                     min="0"
                     step="1"
                     value={dmgLkr}
-                    onChange={(e) => setDmgLkr(e.target.value)}
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      setDmgLkr(v);
+                      const usd = lkrToUsd(v, activeExchangeRate);
+                      if (v.trim() === '' || usd !== '') setDmgUsd(usd);
+                    }}
                     required
                   />
                 </div>
               </div>
+              <p className="text-[11px] text-slate-500 -mt-1">
+                USD and LKR are linked at 1 USD = {activeExchangeRate} LKR.
+              </p>
               <div>
                 <FieldLabel>Description / Inspection Note</FieldLabel>
                 <Textarea
@@ -1640,39 +1639,41 @@ export const OwnerAdmin: React.FC<OwnerAdminProps> = ({
                   min="0"
                   step="0.01"
                   value={editingDamage.default_fee_usd}
-                  onChange={(e) => setEditingDamage({ ...editingDamage, default_fee_usd: e.target.value })}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    const lkr = usdToLkr(v, activeExchangeRate);
+                    setEditingDamage({
+                      ...editingDamage,
+                      default_fee_usd: v,
+                      default_fee_lkr: v.trim() === '' || lkr !== '' ? lkr : editingDamage.default_fee_lkr,
+                    });
+                  }}
                   required
                 />
               </div>
               <div>
-                <div className="flex items-center justify-between gap-1">
-                  <FieldLabel required>LKR Fee</FieldLabel>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const usdVal = Number(editingDamage.default_fee_usd);
-                      if (Number.isFinite(usdVal) && usdVal >= 0) {
-                        setEditingDamage({
-                          ...editingDamage,
-                          default_fee_lkr: String(Math.round(usdVal * activeExchangeRate)),
-                        });
-                      }
-                    }}
-                    className="text-[10px] font-semibold text-[#159A9C] hover:underline mb-1.5 cursor-pointer"
-                  >
-                    Auto LKR (×{activeExchangeRate})
-                  </button>
-                </div>
+                <FieldLabel required>LKR Fee</FieldLabel>
                 <Input
                   type="number"
                   min="0"
                   step="1"
                   value={editingDamage.default_fee_lkr}
-                  onChange={(e) => setEditingDamage({ ...editingDamage, default_fee_lkr: e.target.value })}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    const usd = lkrToUsd(v, activeExchangeRate);
+                    setEditingDamage({
+                      ...editingDamage,
+                      default_fee_lkr: v,
+                      default_fee_usd: v.trim() === '' || usd !== '' ? usd : editingDamage.default_fee_usd,
+                    });
+                  }}
                   required
                 />
               </div>
             </div>
+            <p className="text-[11px] text-slate-500 -mt-2">
+              USD and LKR are linked at 1 USD = {activeExchangeRate} LKR.
+            </p>
             <div>
               <FieldLabel>Description / Repair Guidance</FieldLabel>
               <Textarea
