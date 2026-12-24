@@ -6,6 +6,7 @@ import {
   Database,
   KeyRound,
   Lock,
+  MessageCircle,
   Moon,
   Pencil,
   Plus,
@@ -41,6 +42,7 @@ import { ReportsPanel } from './ReportsPanel.tsx';
 export type AdminSection =
   | 'settings'
   | 'qr'
+  | 'whatsapp'
   | 'theme'
   | 'staff'
   | 'rates'
@@ -455,6 +457,7 @@ export const OwnerAdmin: React.FC<OwnerAdminProps> = ({
               [
                 ['settings', 'Business Profile'],
                 ['qr', 'Guest QR'],
+                ['whatsapp', 'WhatsApp'],
                 ['theme', 'Theme'],
                 ['staff', 'Users & Roles'],
                 ['rates', 'Rates'],
@@ -475,6 +478,7 @@ export const OwnerAdmin: React.FC<OwnerAdminProps> = ({
                 }`}
               >
                 {k === 'qr' && <QrCode className="w-3.5 h-3.5" />}
+                {k === 'whatsapp' && <MessageCircle className="w-3.5 h-3.5" />}
                 {k === 'data' && <Database className="w-3.5 h-3.5" />}
                 {label}
               </button>
@@ -634,7 +638,10 @@ export const OwnerAdmin: React.FC<OwnerAdminProps> = ({
             <div className="rounded-lg border border-slate-200 bg-[#F5F7F6] p-3 text-xs text-[#263238]">
               Reminders and confirmations open a prepared wa.me message for staff to send. Invoice PDFs are sent from the
               business number through the WhatsApp Cloud API:{' '}
-              <strong className="text-[#123B50]">{data.whatsappCloudConfigured ? 'ready' : 'not set up yet'}</strong> (see below).
+              <strong className="text-[#123B50]">{data.whatsappCloudConfigured ? 'ready' : 'not set up yet'}</strong>.{' '}
+              <button type="button" onClick={() => setSection('whatsapp')} className="font-semibold text-[#159A9C] underline">
+                Open WhatsApp settings
+              </button>
             </div>
 
             <div className="space-y-3 text-xs">
@@ -680,9 +687,11 @@ export const OwnerAdmin: React.FC<OwnerAdminProps> = ({
             </div>
           </Card>
         </form>
-        <WhatsAppSettingsPanel authToken={authToken} isOwner={isOwner} />
         </>
       )}
+
+      {/* WHATSAPP CLOUD API (INVOICE PDFS) */}
+      {section === 'whatsapp' && <WhatsAppSettingsPanel authToken={authToken} isOwner={isOwner} />}
 
       {/* 2. LIGHT & DARK THEME */}
       {/* GUEST QR SETTINGS */}

@@ -87,14 +87,14 @@ Then restart the app. The values stay on the server: the browser never receives 
 ## 6. Connect the webhook (delivery updates)
 
 1. In the Meta app go to **WhatsApp → Configuration → Webhook → Edit**:
-   - **Callback URL**: `https://<your-domain>/api/whatsapp/webhook`. The exact address is shown under **Owner Admin → Business Profile → WhatsApp Cloud API**, with a copy button.
+   - **Callback URL**: `https://<your-domain>/api/whatsapp/webhook`. The exact address is shown under **Owner Admin → WhatsApp**, with a copy button.
    - **Verify token**: the string from step 4.
 2. Click **Verify and save**. Meta calls the app, and the settings screen then shows **Verified**.
 3. Under **Webhook fields**, subscribe to **messages**. This carries both delivery statuses and guest replies, so the app can handle STOP.
 
 ## 7. Test without messaging anyone
 
-1. Sign in as the owner and open **Owner Admin → Business Profile → WhatsApp Cloud API**.
+1. Sign in as the owner and open **Owner Admin → WhatsApp** (the WhatsApp tab in the admin menu).
 2. Click **Test connection**. This only *reads* from Meta, never sends a message:
    - it shows the business number and its display name;
    - it checks the invoice template and lists any problems.

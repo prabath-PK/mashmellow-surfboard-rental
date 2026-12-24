@@ -179,7 +179,7 @@ export function getInvoiceContext(invoiceId: number, user: StaffUserPublic): Inv
   const phone = normalizePhoneE164(cust.whatsapp_e164, defaultCountryCode());
   const configured = isSendingConfigured(cfg);
   const blockers: string[] = [];
-  if (!configured) blockers.push('WhatsApp is not set up on the server yet. The owner can see what is missing under Owner Admin → Business Profile.');
+  if (!configured) blockers.push('WhatsApp is not set up on the server yet. The owner can see what is missing under Owner Admin → WhatsApp.');
   if (!inv.finalized_at) blockers.push('Finalize the invoice first, so the PDF sent is the final version.');
   if (!phone.valid) blockers.push(`The guest's WhatsApp number (${cust.whatsapp_e164}) is not valid: ${phone.error}`);
   return {
