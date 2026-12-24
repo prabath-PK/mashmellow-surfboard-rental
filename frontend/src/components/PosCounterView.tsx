@@ -173,6 +173,7 @@ export const PosCounterView: React.FC<PosCounterViewProps> = ({
 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
 
   const [shopTerms, setShopTerms] = useState<{ version: string; text: string }>({
     version: '2026.1',
@@ -432,8 +433,100 @@ export const PosCounterView: React.FC<PosCounterViewProps> = ({
     setStep(target);
   };
 
+  // Registers a new guest, or updates a returning one, from the Customer Info step.
+  const saveGuest = async (): Promise<Customer | null> => {
+    const combinedName = `${firstName.trim()} ${lastName.trim()}`.trim();
+    const custResp = await fetch('/api/customers', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${authToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        first_name: firstName.trim(),
+        last_name: lastName.trim(),
+        full_name: combinedName,
+        whatsapp: whatsapp.trim(),
+        email: email.trim(),
+        nationality: nationality.trim(),
+        hotel_or_stay: hotelOrStay.trim(),
+        passport_or_id: passportOrId.trim(),
+        id_photo_data_url: idPhotoPreview,
+        privacy_consent: privacyConsent,
+        update_if_exists: true,
+      }),
+    });
+    const custData = await custResp.json();
+    if (!custResp.ok) {
+      setError(custData.error || 'Could not save guest details.');
+      setStep(1);
+      return null;
+    }
+
+    return custData.customer as Customer;
+  };
+
+  // Saves the booking to the QR Queue instead of opening the rental now, so any
+  // staff member can allocate the boards and hand them over later.
+  const handleSaveToQueue = async () => {
+    setError('');
+    setNotice('');
+    const s1Err = validateStep1();
+    if (s1Err) {
+      setError(s1Err);
+      setStep(1);
+      return;
+    }
+    if (cartBoardIds.length === 0) {
+      setError('Select at least one surfboard (staff can change it at handover).');
+      setStep(2);
+      return;
+    }
+    if (!termsAccepted || !privacyConsent) {
+      setError('Please confirm the Rental Terms & Damage Policy and privacy consent.');
+      return;
+    }
+    const startDate = new Date(pickupTime);
+    const endDate = new Date(returnTime);
+    if (!Number.isFinite(startDate.getTime()) || !Number.isFinite(endDate.getTime()) || endDate <= startDate) {
+      setError('Return time must be after pickup time.');
+      return;
+    }
+    setBusy(true);
+    try {
+      const savedGuest = await saveGuest();
+      if (!savedGuest) return;
+      const resp = await fetch('/api/requests', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${authToken}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          customerId: savedGuest.id,
+          preferredBoardIds: cartBoardIds,
+          periodType,
+          currency,
+          requestedStart: startDate.toISOString(),
+          requestedEnd: endDate.toISOString(),
+          notes: notes.trim(),
+        }),
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        setError(data.error || 'Could not save to the QR Queue.');
+        return;
+      }
+      const name = `${firstName.trim()} ${lastName.trim()}`.trim();
+      resetEntirePos(periodType);
+      await onRefreshAll();
+      setNotice(`Saved ${data.requestCode} for ${name} to the QR Queue. Any staff member can hand over the boards from there.`);
+    } catch {
+      setError('Network error while saving to the QR Queue. Please try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
   const handleCompleteCheckout = async () => {
     setError('');
+    setNotice('');
     const s1Err = validateStep1();
     if (s1Err) {
       setError(s1Err);
@@ -460,35 +553,9 @@ export const PosCounterView: React.FC<PosCounterViewProps> = ({
     const combinedName = `${firstName.trim()} ${lastName.trim()}`.trim();
     setBusy(true);
     try {
-      // 1. Register new guest or update returning guest details with full 8-field QR parity
-      const custResp = await fetch('/api/customers', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${authToken}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          first_name: firstName.trim(),
-          last_name: lastName.trim(),
-          full_name: combinedName,
-          whatsapp: whatsapp.trim(),
-          email: email.trim(),
-          nationality: nationality.trim(),
-          hotel_or_stay: hotelOrStay.trim(),
-          passport_or_id: passportOrId.trim(),
-          id_photo_data_url: idPhotoPreview,
-          privacy_consent: privacyConsent,
-          update_if_exists: true,
-        }),
-      });
-      const custData = await custResp.json();
-      if (!custResp.ok) {
-        setError(custData.error || 'Could not save guest details.');
-        setStep(1);
-        return;
-      }
-
-      const savedGuest: Customer = custData.customer;
+      // 1. Register new guest or update returning guest details
+      const savedGuest = await saveGuest();
+      if (!savedGuest) return;
 
       const trimmedNotes = notes.trim();
       const rentalNotes = collectPaymentNow
@@ -590,6 +657,15 @@ export const PosCounterView: React.FC<PosCounterViewProps> = ({
         )}
       </div>
 
+      {notice && (
+        <div className="rounded-lg border border-[#16A34A]/30 bg-[#16A34A]/10 px-3 py-2 text-xs font-semibold text-[#16A34A] flex items-center justify-between gap-2">
+          <span>{notice}</span>
+          <button type="button" onClick={() => setPosMode('queue')} className="shrink-0 underline">
+            Open QR Queue
+          </button>
+        </div>
+      )}
+
       {posMode === 'queue' ? (
         <div className="space-y-2.5">
           {pendingRequests.length === 0 ? (
@@ -607,6 +683,11 @@ export const PosCounterView: React.FC<PosCounterViewProps> = ({
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-mono text-sm font-bold text-[#123B50]">{req.request_code}</span>
                     <span className="text-sm font-semibold text-[#263238]">{req.customer_name}</span>
+                    {req.source === 'STAFF_COUNTER' && (
+                      <span className="rounded-full bg-[#123B50]/10 px-2 py-0.5 text-[10px] font-bold text-[#123B50]">
+                        Counter{req.created_by_name ? ` · saved by ${req.created_by_name}` : ''}
+                      </span>
+                    )}
                     <StatusLabel status={req.status} />
                   </div>
                   <p className="text-xs text-slate-600">
@@ -1383,6 +1464,20 @@ export const PosCounterView: React.FC<PosCounterViewProps> = ({
                 )}
 
                 {step === 3 && (
+                  <Button
+                    type="button"
+                    size="lg"
+                    variant="outline"
+                    onClick={handleSaveToQueue}
+                    disabled={busy || cartBoards.length === 0}
+                    title="Save the customer and booking to the QR Queue; any staff member can hand over the boards later"
+                  >
+                    <QrCode className="w-4 h-4" />
+                    Save to QR Queue
+                  </Button>
+                )}
+
+                {step === 3 && (
                   <Button type="button" size="lg" onClick={handleCompleteCheckout} disabled={busy || cartBoards.length === 0}>
                     <CreditCard className="w-4 h-4" />
                     {busy ? 'Creating Rental...' : 'Complete & Open Handover'}
@@ -1570,6 +1665,18 @@ export const PosCounterView: React.FC<PosCounterViewProps> = ({
                 >
                   <CreditCard className="w-4 h-4" />
                   {busy ? 'Creating Rental...' : 'Complete & Open Handover'}
+                </Button>
+              )}
+              {step === 3 && (
+                <Button
+                  size="lg"
+                  variant="outline"
+                  className="w-full"
+                  onClick={handleSaveToQueue}
+                  disabled={busy || cartBoards.length === 0}
+                >
+                  <QrCode className="w-4 h-4" />
+                  Save to QR Queue (hand over later)
                 </Button>
               )}
             </div>

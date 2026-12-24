@@ -35,7 +35,7 @@ import { generateInvoicePdfBuffer } from './pdf.ts';
 import { sendOrPrepareWhatsApp } from './whatsapp.ts';
 import { broadcastEvent } from './ws.ts';
 import type { Currency, PeriodType, RentalRequestItemInput, StaffRoleName } from '@mashmellow/shared';
-import { hasPermission, periodLabel, STAFF_PERMISSION_KEYS, STAFF_PERMISSIONS } from '@mashmellow/shared';
+import { hasPermission, PERIOD_TYPES, periodLabel, STAFF_PERMISSION_KEYS, STAFF_PERMISSIONS } from '@mashmellow/shared';
 
 export const apiRouter = express.Router();
 
@@ -1471,6 +1471,106 @@ apiRouter.get('/requests', requireStaffAuth, (req, res) => {
       customer_has_id_photo: Boolean(r.customer_has_id_photo),
     })),
   });
+});
+
+// Staff at the counter register a customer and save the rental to the QR Queue,
+// so another staff member can allocate boards and hand them over later.
+apiRouter.post('/requests', requireStaffAuth, (req: StaffAuthRequest, res) => {
+  const user = req.staffUser!;
+  if (!hasPermission(user, 'rentals:manage') && !hasPermission(user, 'customers:manage')) {
+    res.status(403).json({ error: 'Permission denied: requires rentals:manage or customers:manage.' });
+    return;
+  }
+  const body = req.body ?? {};
+  const customerId = Number(body.customerId);
+  const customer = db.prepare('SELECT id, full_name, whatsapp_e164 FROM customers WHERE id = ?').get(customerId) as
+    | { id: number; full_name: string; whatsapp_e164: string }
+    | undefined;
+  if (!customer) {
+    res.status(400).json({ error: 'Save the customer first.' });
+    return;
+  }
+  const periodType = (PERIOD_TYPES as readonly string[]).includes(body.periodType) ? (body.periodType as PeriodType) : 'DAILY';
+  const currency = (['USD', 'LKR'].includes(body.currency) ? body.currency : 'USD') as Currency;
+  const start = new Date(String(body.requestedStart ?? ''));
+  const end = new Date(String(body.requestedEnd ?? ''));
+  if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || end <= start) {
+    res.status(400).json({ error: 'Return time must be after pickup time.' });
+    return;
+  }
+  const notes = String(body.notes ?? '').trim();
+
+  // Boards picked at the counter are kept as a suggestion for whoever hands them over.
+  const preferredIds = Array.isArray(body.preferredBoardIds)
+    ? body.preferredBoardIds.map(Number).filter((n: number) => Number.isInteger(n) && n > 0)
+    : [];
+  const preferredBoards = preferredIds.length
+    ? (db
+        .prepare(`SELECT id, category_id FROM surfboards WHERE id IN (${preferredIds.map(() => '?').join(',')})`)
+        .all(...preferredIds) as Array<{ id: number; category_id: number }>)
+    : [];
+
+  const rawItems = Array.isArray(body.items) ? (body.items as RentalRequestItemInput[]) : [];
+  const counts = new Map<number, number>();
+  for (const it of rawItems) {
+    const catId = Number(it.category_id);
+    const qty = Math.min(15, Math.max(0, Math.floor(Number(it.quantity) || 0)));
+    if (catId > 0 && qty > 0) counts.set(catId, (counts.get(catId) ?? 0) + qty);
+  }
+  if (counts.size === 0) {
+    for (const b of preferredBoards) counts.set(b.category_id, (counts.get(b.category_id) ?? 0) + 1);
+  }
+  if (counts.size === 0) {
+    res.status(400).json({ error: 'Select at least one surfboard or category.' });
+    return;
+  }
+  const items = [...counts.entries()].map(([categoryId, quantity]) => {
+    const cat = db.prepare('SELECT name FROM surfboard_categories WHERE id = ?').get(categoryId) as { name: string } | undefined;
+    return {
+      category_id: categoryId,
+      category_name: cat?.name ?? 'Surfboard',
+      quantity,
+      preferred_board_ids: preferredBoards.filter((b) => b.category_id === categoryId).map((b) => b.id),
+    };
+  });
+
+  const shop = getSetting('shop_profile', { terms_version: '2026.1' });
+  const created = runInTransaction(() => {
+    const reqCode = `REQ-${new Date().getFullYear()}-${String(Math.floor(1000 + Math.random() * 9000))}`;
+    const r = db
+      .prepare(
+        `INSERT INTO rental_requests (request_code, customer_id, requested_start, requested_end, period_type, currency, items_json,
+           terms_accepted, terms_version, notes, status, source, created_by, created_by_name)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, 'PENDING', 'STAFF_COUNTER', ?, ?)`,
+      )
+      .run(
+        reqCode,
+        customer.id,
+        start.toISOString(),
+        end.toISOString(),
+        periodType,
+        currency,
+        JSON.stringify(items),
+        shop.terms_version ?? '2026.1',
+        notes,
+        user.id > 0 ? user.id : null,
+        user.name,
+      );
+    const requestId = Number(r.lastInsertRowid);
+    db.prepare(
+      `INSERT INTO notifications (channel, recipient_type, event_type, title, message, payload_json, status)
+       VALUES ('IN_APP', 'STAFF', 'REQUEST_CREATED', ?, ?, ?, 'UNREAD')`,
+    ).run(
+      'Counter booking saved to QR Queue',
+      `${user.name} saved ${reqCode} for ${customer.full_name} (${customer.whatsapp_e164}).`,
+      JSON.stringify({ requestId, requestCode: reqCode }),
+    );
+    logAudit(user.id, user.name, 'REQUEST_SAVED_BY_STAFF', 'rental_requests', requestId, { requestCode: reqCode, items }, req.ip);
+    return { requestId, requestCode: reqCode };
+  });
+
+  broadcastEvent('request:created', created);
+  res.status(201).json(created);
 });
 
 apiRouter.post('/requests/:id/reject', requireStaffAuth, requirePermission('requests:manage'), (req: StaffAuthRequest, res) => {
@@ -3989,11 +4089,12 @@ apiRouter.get('/admin/reports', requireStaffAuth, requirePermission('reports:vie
     )
     .get(startTs, endTs) as { late_fees_usd_eq: number; damage_fees_usd_eq: number; discounts_usd_eq: number };
 
+  // Counter bookings saved to the QR Queue by staff count as walk-ins, not guest QR check-ins.
   // 2. Channels: QR / Link vs Walk-In
   const channelSummary = db
     .prepare(
       `SELECT
-         CASE WHEN request_id IS NOT NULL THEN 'QR' ELSE 'WALK_IN' END as source,
+         CASE WHEN (request_id IS NOT NULL AND COALESCE((SELECT q.source FROM rental_requests q WHERE q.id = request_id), 'GUEST_QR') = 'GUEST_QR') THEN 'QR' ELSE 'WALK_IN' END as source,
          COUNT(*) as rental_count,
          COALESCE(SUM(CASE WHEN currency = 'USD' THEN total_amount ELSE total_amount / MAX(1, exchange_rate_lkr_per_usd) END), 0) as revenue_usd_eq
        FROM rentals
@@ -4029,8 +4130,8 @@ apiRouter.get('/admin/reports', requireStaffAuth, requirePermission('reports:vie
   const channelTimeline = db
     .prepare(
       `SELECT date(created_at) as day,
-              SUM(CASE WHEN request_id IS NOT NULL THEN 1 ELSE 0 END) as qr_rentals,
-              SUM(CASE WHEN request_id IS NULL THEN 1 ELSE 0 END) as walkin_rentals
+              SUM(CASE WHEN (request_id IS NOT NULL AND COALESCE((SELECT q.source FROM rental_requests q WHERE q.id = request_id), 'GUEST_QR') = 'GUEST_QR') THEN 1 ELSE 0 END) as qr_rentals,
+              SUM(CASE WHEN NOT (request_id IS NOT NULL AND COALESCE((SELECT q.source FROM rental_requests q WHERE q.id = request_id), 'GUEST_QR') = 'GUEST_QR') THEN 1 ELSE 0 END) as walkin_rentals
        FROM rentals
        WHERE datetime(created_at) BETWEEN datetime(?) AND datetime(?)
        GROUP BY date(created_at)
@@ -4041,7 +4142,7 @@ apiRouter.get('/admin/reports', requireStaffAuth, requirePermission('reports:vie
   const rentalRows = db
     .prepare(
       `SELECT r.id, r.rental_code, r.created_at, r.status, r.currency, r.total_amount, r.request_id,
-              CASE WHEN r.request_id IS NOT NULL THEN 'QR / Link' ELSE 'Walk-In' END as source,
+              CASE WHEN (r.request_id IS NOT NULL AND COALESCE((SELECT q.source FROM rental_requests q WHERE q.id = r.request_id), 'GUEST_QR') = 'GUEST_QR') THEN 'QR / Link' ELSE 'Walk-In' END as source,
               CASE WHEN r.currency = 'USD' THEN r.total_amount ELSE r.total_amount / MAX(1, r.exchange_rate_lkr_per_usd) END as total_usd_eq,
               c.full_name as customer_name, c.whatsapp_e164,
               GROUP_CONCAT(s.board_number, ', ') as boards
@@ -4109,8 +4210,8 @@ apiRouter.get('/admin/reports', requireStaffAuth, requirePermission('reports:vie
               COALESCE(la.current_tier_name, 'Wave Starter') as tier_name,
               COALESCE(la.lifetime_qualifying_usd, 0) as lifetime_usd,
               COUNT(DISTINCT CASE WHEN datetime(r.created_at) BETWEEN datetime(?) AND datetime(?) THEN r.id END) as period_rentals,
-              SUM(CASE WHEN datetime(r.created_at) BETWEEN datetime(?) AND datetime(?) AND r.request_id IS NOT NULL THEN 1 ELSE 0 END) as qr_rentals,
-              SUM(CASE WHEN datetime(r.created_at) BETWEEN datetime(?) AND datetime(?) AND r.request_id IS NULL THEN 1 ELSE 0 END) as walkin_rentals,
+              SUM(CASE WHEN datetime(r.created_at) BETWEEN datetime(?) AND datetime(?) AND (r.request_id IS NOT NULL AND COALESCE((SELECT q.source FROM rental_requests q WHERE q.id = r.request_id), 'GUEST_QR') = 'GUEST_QR') THEN 1 ELSE 0 END) as qr_rentals,
+              SUM(CASE WHEN datetime(r.created_at) BETWEEN datetime(?) AND datetime(?) AND NOT (r.request_id IS NOT NULL AND COALESCE((SELECT q.source FROM rental_requests q WHERE q.id = r.request_id), 'GUEST_QR') = 'GUEST_QR') THEN 1 ELSE 0 END) as walkin_rentals,
               COALESCE(SUM(CASE WHEN datetime(r.created_at) BETWEEN datetime(?) AND datetime(?)
                 THEN (CASE WHEN r.currency = 'USD' THEN r.total_amount ELSE r.total_amount / MAX(1, r.exchange_rate_lkr_per_usd) END)
                 ELSE 0 END), 0) as period_spend_usd_eq,

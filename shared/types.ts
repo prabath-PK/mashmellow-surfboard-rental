@@ -151,6 +151,8 @@ export interface RentalRequestItemInput {
   category_id: number;
   category_name?: string;
   quantity: number;
+  /** Boards picked at the counter when staff saved the request to the QR Queue. */
+  preferred_board_ids?: number[];
 }
 
 export interface RentalRequestRecord {
@@ -175,6 +177,9 @@ export interface RentalRequestRecord {
   notes: string;
   status: RequestStatus;
   created_at: string;
+  /** GUEST_QR: the guest's own check-in. STAFF_COUNTER: saved by staff at the POS. */
+  source?: 'GUEST_QR' | 'STAFF_COUNTER';
+  created_by_name?: string;
 }
 
 export interface ChecklistItem {

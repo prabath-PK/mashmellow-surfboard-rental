@@ -337,7 +337,11 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
 
   const openApproveModal = (reqRec: RentalRequestRecord) => {
     setApprovingReq(reqRec);
-    setSelectedBoardIds([]);
+    // Counter bookings carry the boards picked at the POS; tick the ones still available.
+    const preferred = reqRec.items.flatMap((i) => i.preferred_board_ids ?? []);
+    setSelectedBoardIds(
+      preferred.filter((id) => boards.some((b) => b.id === id && b.status === 'AVAILABLE')),
+    );
     setApproveError('');
     setApprovalWhatsapp(null);
     let dep = 0;
@@ -1040,6 +1044,11 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                             <div className="flex flex-wrap items-center gap-3">
                               <span className="font-mono text-sm font-bold text-[#123B50]">{r.request_code}</span>
                               <span className="text-sm font-semibold text-[#263238]">{r.customer_name}</span>
+                              {r.source === 'STAFF_COUNTER' && (
+                                <span className="rounded-full bg-[#123B50]/10 px-2 py-0.5 text-[10px] font-bold text-[#123B50]">
+                                  Counter{r.created_by_name ? ` · saved by ${r.created_by_name}` : ''}
+                                </span>
+                              )}
                               <StatusLabel status={r.status} />
                             </div>
                             <p className="text-xs text-slate-600">

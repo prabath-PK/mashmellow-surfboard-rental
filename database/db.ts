@@ -386,6 +386,18 @@ export function initSchemaAndSeed(): void {
     WHERE expected_return_time IS NULL
   `);
 
+  // Requests saved to the QR Queue by staff at the counter (not by a guest's own QR check-in).
+  const requestCols = db.prepare('PRAGMA table_info(rental_requests)').all() as Array<{ name: string }>;
+  if (!requestCols.some((c) => c.name === 'source')) {
+    db.exec("ALTER TABLE rental_requests ADD COLUMN source TEXT NOT NULL DEFAULT 'GUEST_QR'");
+  }
+  if (!requestCols.some((c) => c.name === 'created_by')) {
+    db.exec('ALTER TABLE rental_requests ADD COLUMN created_by INTEGER');
+  }
+  if (!requestCols.some((c) => c.name === 'created_by_name')) {
+    db.exec("ALTER TABLE rental_requests ADD COLUMN created_by_name TEXT NOT NULL DEFAULT ''");
+  }
+
   const staffUserCols = db.prepare('PRAGMA table_info(staff_users)').all() as Array<{ name: string }>;
   if (!staffUserCols.some((c) => c.name === 'pin_hash')) {
     db.exec('ALTER TABLE staff_users ADD COLUMN pin_hash TEXT');
