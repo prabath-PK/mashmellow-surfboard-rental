@@ -1,5 +1,6 @@
 import PDFDocument from 'pdfkit';
 import type { RentalDetail } from '@mashmellow/shared';
+import { periodLabel } from '@mashmellow/shared';
 import { getSetting } from './utils.ts';
 
 function formatMoney(amount: number, currency: string): string {
@@ -79,7 +80,7 @@ export function generateInvoicePdfBuffer(rental: RentalDetail): Promise<Buffer> 
     for (const item of rental.items) {
       doc.text(item.board_number, 56, y);
       doc.text(`${item.brand} ${item.model} (${item.length_ft}) — ${item.category_name}`, 120, y, { width: 200 });
-      doc.text(item.period_type, 330, y);
+      doc.text(periodLabel(item.period_type), 330, y);
       doc.text(item.item_status, 400, y);
       doc.text(formatMoney(item.agreed_rate, currency), 465, y, { width: 74, align: 'right' });
       y += 22;

@@ -16,6 +16,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import type { DailySummaryResponse } from '@mashmellow/shared';
+import { periodLabel } from '@mashmellow/shared';
 import { formatDateTime, formatMoney } from '../lib/utils.ts';
 import { Button, Card, EmptyState, StatusLabel } from './ui/primitives.tsx';
 
@@ -560,7 +561,7 @@ export const DailySummaryView: React.FC<DailySummaryViewProps> = ({
                                 <span className="font-mono">{q.request_code}</span> · {q.customer_name}
                               </p>
                               <p className="text-[11px] text-slate-500 truncate">
-                                {q.items_summary || q.period_type} · {q.currency}
+                                {q.items_summary || periodLabel(q.period_type)} · {q.currency}
                               </p>
                             </div>
                             <Button
@@ -850,7 +851,7 @@ export const DailySummaryView: React.FC<DailySummaryViewProps> = ({
                               <StatusLabel status={q.status} />
                             </div>
                             <p className="text-slate-600">
-                              {q.customer_whatsapp} · {q.items_summary || 'Board request'} · {q.period_type} (
+                              {q.customer_whatsapp} · {q.items_summary || 'Board request'} · {periodLabel(q.period_type)} (
                               {q.currency}) · {formatDateTime(q.created_at)}
                             </p>
                           </div>
@@ -894,7 +895,7 @@ export const DailySummaryView: React.FC<DailySummaryViewProps> = ({
                               <StatusLabel status={q.status} />
                             </div>
                             <p className="text-slate-600">
-                              {q.customer_whatsapp} · {q.items_summary || 'Board request'} · {q.period_type} (
+                              {q.customer_whatsapp} · {q.items_summary || 'Board request'} · {periodLabel(q.period_type)} (
                               {q.currency}) · {formatDateTime(q.created_at)}
                             </p>
                           </div>

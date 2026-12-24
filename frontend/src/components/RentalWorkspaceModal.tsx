@@ -27,6 +27,7 @@ import type {
   Surfboard,
   SurfboardCategory,
 } from '@mashmellow/shared';
+import { PERIOD_LABELS, PERIOD_TYPES, periodLabel } from '@mashmellow/shared';
 import { fileToCompressedDataUrl, formatDateTime, formatMoney } from '../lib/utils.ts';
 import { Button, FieldLabel, Input, Modal, Select, StatusLabel, Textarea } from './ui/primitives.tsx';
 
@@ -1140,10 +1141,7 @@ export const RentalWorkspaceModal: React.FC<RentalWorkspaceModalProps> = ({
                             onChange={(e) => setAddBoardPeriod(e.target.value as PeriodType)}
                             className="h-9 text-xs bg-white"
                           >
-                            <option value="HOURLY">Hourly Rate</option>
-                            <option value="CUSTOM">12H Rate</option>
-                            <option value="DAILY">Daily Rate</option>
-                            <option value="WEEKLY">Weekly Rate</option>
+                            {PERIOD_TYPES.map((pt) => (<option key={pt} value={pt}>{PERIOD_LABELS[pt]}</option>))}
                           </Select>
                         </div>
                         <div>
@@ -1330,7 +1328,7 @@ export const RentalWorkspaceModal: React.FC<RentalWorkspaceModalProps> = ({
                                         <span className="font-mono font-semibold text-slate-800">
                                           {formatMoney(item.agreed_rate, rental.currency)}
                                         </span>{' '}
-                                        ({item.period_type})
+                                        ({periodLabel(item.period_type)})
                                       </span>
                                       <span>·</span>
                                       <span className={isStaggeredDue ? 'font-semibold text-[#159A9C]' : ''}>

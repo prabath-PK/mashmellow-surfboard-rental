@@ -35,6 +35,7 @@ import { generateInvoicePdfBuffer } from './pdf.ts';
 import { sendOrPrepareWhatsApp } from './whatsapp.ts';
 import { broadcastEvent } from './ws.ts';
 import type { Currency, PeriodType, RentalRequestItemInput, StaffRoleName } from '@mashmellow/shared';
+import { periodLabel } from '@mashmellow/shared';
 
 export const apiRouter = express.Router();
 
@@ -1373,7 +1374,7 @@ apiRouter.get('/dashboard/daily-summary', requireStaffAuth, (req, res) => {
       type: 'QR_REQUEST',
       timestamp: q.created_at,
       title: `QR Request ${q.request_code} (${q.status})`,
-      subtitle: `${q.customer_name} · ${q.items_summary || q.period_type}`,
+      subtitle: `${q.customer_name} · ${q.items_summary || periodLabel(q.period_type)}`,
       request_id: q.id,
     });
   }

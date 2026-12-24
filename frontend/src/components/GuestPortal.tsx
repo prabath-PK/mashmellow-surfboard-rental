@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import type { Currency, PeriodType, RentalDetail, SurfboardCategory } from '@mashmellow/shared';
+import { PERIOD_LABELS, PERIOD_TYPES } from '@mashmellow/shared';
 import { fileToCompressedDataUrl, formatDateTime, formatMoney } from '../lib/utils.ts';
 import { Button, Card, FieldLabel, Input, Select, StatusLabel, Textarea } from './ui/primitives.tsx';
 import { PWAInstallButton } from './PWAInstallButton.tsx';
@@ -638,10 +639,7 @@ export const GuestPortal: React.FC<GuestPortalProps> = ({
                     <div>
                       <FieldLabel>Period</FieldLabel>
                       <Select value={periodType} onChange={(e) => setPeriodType(e.target.value as PeriodType)}>
-                        <option value="HOURLY">Hourly</option>
-                        <option value="DAILY">Daily</option>
-                        <option value="WEEKLY">Weekly</option>
-                        <option value="CUSTOM">Custom</option>
+                        {PERIOD_TYPES.map((pt) => (<option key={pt} value={pt}>{PERIOD_LABELS[pt]}</option>))}
                       </Select>
                     </div>
                     <div>
@@ -920,9 +918,7 @@ export const GuestPortal: React.FC<GuestPortalProps> = ({
                     <tr>
                       <th className="py-2">Category</th>
                       <th className="py-2">Ready</th>
-                      <th className="py-2 text-right">Hourly</th>
-                      <th className="py-2 text-right">Daily</th>
-                      <th className="py-2 text-right">Weekly</th>
+                      {PERIOD_TYPES.map((pt) => (<th key={pt} className="py-2 text-right">{PERIOD_LABELS[pt]}</th>))}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -935,9 +931,7 @@ export const GuestPortal: React.FC<GuestPortalProps> = ({
                         <tr key={cat.id}>
                           <td className="py-2.5 font-semibold text-[#123B50]">{cat.name}</td>
                           <td className="py-2.5 font-mono tabular-nums font-semibold text-[#16A34A]">{cat.available_count}</td>
-                          <td className="py-2.5 text-right font-mono tabular-nums text-[#263238]">{getPrice('HOURLY')}</td>
-                          <td className="py-2.5 text-right font-mono tabular-nums text-[#263238]">{getPrice('DAILY')}</td>
-                          <td className="py-2.5 text-right font-mono tabular-nums text-[#263238]">{getPrice('WEEKLY')}</td>
+                          {PERIOD_TYPES.map((pt) => (<td key={pt} className="py-2.5 text-right font-mono tabular-nums text-[#263238]">{getPrice(pt)}</td>))}
                         </tr>
                       );
                     })}

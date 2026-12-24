@@ -29,6 +29,7 @@ import type {
   Surfboard,
   SurfboardCategory,
 } from '@mashmellow/shared';
+import { PERIOD_LABELS, PERIOD_TYPES, periodLabel } from '@mashmellow/shared';
 import { fileToCompressedDataUrl, formatDateTime, formatMoney } from '../lib/utils.ts';
 import { Button, FieldLabel, Input, Modal, StatusLabel, Textarea } from './ui/primitives.tsx';
 import { NationalityInput } from './NationalityInput.tsx';
@@ -595,7 +596,7 @@ export const PosCounterView: React.FC<PosCounterViewProps> = ({
                   </div>
                   <p className="text-xs text-slate-600">
                     {req.customer_whatsapp} · {req.items.map((i) => `${i.quantity}x ${i.category_name}`).join(', ')} ·{' '}
-                    {req.period_type} ({req.currency})
+                    {periodLabel(req.period_type)} ({req.currency})
                   </p>
                 </div>
                 <Button
@@ -1095,7 +1096,7 @@ export const PosCounterView: React.FC<PosCounterViewProps> = ({
                     <div>
                       <FieldLabel required>Rental Type</FieldLabel>
                       <div className="grid grid-cols-4 gap-1.5 bg-[#F5F7F6] border border-slate-200 p-1 rounded-xl">
-                        {(['HOURLY', 'DAILY', 'WEEKLY', 'CUSTOM'] as PeriodType[]).map((pt) => (
+                        {PERIOD_TYPES.map((pt) => (
                           <button
                             key={pt}
                             type="button"
@@ -1109,7 +1110,7 @@ export const PosCounterView: React.FC<PosCounterViewProps> = ({
                                 : 'text-[#263238] hover:bg-white'
                             }`}
                           >
-                            {pt === 'CUSTOM' ? '12H' : pt.charAt(0) + pt.slice(1).toLowerCase()}
+                            {PERIOD_LABELS[pt]}
                           </button>
                         ))}
                       </div>
@@ -1374,7 +1375,7 @@ export const PosCounterView: React.FC<PosCounterViewProps> = ({
             <div className="px-4 py-3 bg-[#123B50] text-white flex items-center justify-between">
               <h3 className="text-sm font-bold">Rental Summary</h3>
               <span className="text-[11px] font-mono font-semibold text-[#F2C078]">
-                {periodType === 'CUSTOM' ? '12H' : periodType} · {currency}
+                {periodLabel(periodType)} · {currency}
               </span>
             </div>
 

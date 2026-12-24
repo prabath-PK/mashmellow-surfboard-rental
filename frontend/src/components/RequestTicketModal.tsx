@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Building2, CalendarDays, CheckCircle2, FileText, Globe, Mail, MessageCircle, Package, ShieldCheck, XCircle } from 'lucide-react';
 import type { RentalRequestRecord, Surfboard } from '@mashmellow/shared';
+import { periodLabel } from '@mashmellow/shared';
 import { formatDateTime } from '../lib/utils.ts';
 import { Button, FieldLabel, Input, Modal, StatusLabel } from './ui/primitives.tsx';
 
@@ -63,7 +64,7 @@ export const RequestTicketModal: React.FC<RequestTicketModalProps> = ({
             <div className="flex items-center gap-2.5">
               <StatusLabel status={request.status} />
               <span className="text-xs font-mono font-semibold text-slate-500">
-                {request.period_type} · {request.currency}
+                {periodLabel(request.period_type)} · {request.currency}
               </span>
             </div>
             {request.terms_accepted && (

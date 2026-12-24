@@ -33,6 +33,7 @@ import type {
   Surfboard,
   SurfboardCategory,
 } from '@mashmellow/shared';
+import { periodLabel } from '@mashmellow/shared';
 import { formatDateTime, formatMoney } from '../lib/utils.ts';
 import { Button, Card, EmptyState, FieldLabel, Input, Modal, Select, StatusLabel } from './ui/primitives.tsx';
 import { PWAInstallButton } from './PWAInstallButton.tsx';
@@ -1002,7 +1003,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                             </div>
                             <p className="text-xs text-slate-600">
                               {r.customer_whatsapp} · {r.items.map((i) => `${i.quantity}x ${i.category_name}`).join(', ')} ·{' '}
-                              {r.period_type} ({r.currency})
+                              {periodLabel(r.period_type)} ({r.currency})
                             </p>
                             <p className="text-[11px] text-slate-400 tabular-nums">
                               Pickup {formatDateTime(r.requested_start)} · Return {formatDateTime(r.requested_end)}
@@ -1513,7 +1514,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                                 {cat.rates?.map((r) => (
                                   <div key={r.id} className="rounded-lg bg-[#F5F7F6] px-2.5 py-1.5 border border-slate-100">
                                     <p className="font-semibold text-slate-500">
-                                      {r.period_type === 'CUSTOM' ? '12H' : r.period_type}
+                                      {periodLabel(r.period_type)}
                                     </p>
                                     <p className="font-mono font-bold text-[#123B50] mt-0.5">
                                       ${r.price_usd} <span className="font-normal text-slate-500">/ {r.price_lkr.toLocaleString()}</span>

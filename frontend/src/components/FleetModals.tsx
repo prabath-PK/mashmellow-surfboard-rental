@@ -1,7 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import type { BoardStatus, PeriodType, Surfboard, SurfboardCategory } from '@mashmellow/shared';
+import { PERIOD_DURATION_HINTS, PERIOD_LABELS } from '@mashmellow/shared';
 import { Button, FieldLabel, Input, Modal, Select, Textarea } from './ui/primitives.tsx';
+
+const periodWithHint = (p: PeriodType) => `${PERIOD_LABELS[p]} (${PERIOD_DURATION_HINTS[p]})`;
 
 // BASE_URL is "/" normally and "/mashmellow-surfboard-rental/" in the GitHub Pages demo.
 const BOARD_IMAGE_PRESETS = [
@@ -253,10 +256,10 @@ interface RateDraft {
 }
 
 const DEFAULT_RATE_DRAFTS: RateDraft[] = [
-  { period_type: 'HOURLY', label: 'Hourly (1h)', price_usd: '8', price_lkr: '2400', late_fee_per_hour_usd: '5', late_fee_per_hour_lkr: '1500', grace_minutes: '15' },
-  { period_type: 'CUSTOM', label: 'Half-Day (12h)', price_usd: '16', price_lkr: '4800', late_fee_per_hour_usd: '5', late_fee_per_hour_lkr: '1500', grace_minutes: '20' },
-  { period_type: 'DAILY', label: 'Daily (24h)', price_usd: '22', price_lkr: '6600', late_fee_per_hour_usd: '5', late_fee_per_hour_lkr: '1500', grace_minutes: '30' },
-  { period_type: 'WEEKLY', label: 'Weekly (7d)', price_usd: '110', price_lkr: '33000', late_fee_per_hour_usd: '5', late_fee_per_hour_lkr: '1500', grace_minutes: '60' },
+  { period_type: 'HOURLY', label: periodWithHint('HOURLY'), price_usd: '8', price_lkr: '2400', late_fee_per_hour_usd: '5', late_fee_per_hour_lkr: '1500', grace_minutes: '15' },
+  { period_type: 'CUSTOM', label: periodWithHint('CUSTOM'), price_usd: '16', price_lkr: '4800', late_fee_per_hour_usd: '5', late_fee_per_hour_lkr: '1500', grace_minutes: '20' },
+  { period_type: 'DAILY', label: periodWithHint('DAILY'), price_usd: '22', price_lkr: '6600', late_fee_per_hour_usd: '5', late_fee_per_hour_lkr: '1500', grace_minutes: '30' },
+  { period_type: 'WEEKLY', label: periodWithHint('WEEKLY'), price_usd: '110', price_lkr: '33000', late_fee_per_hour_usd: '5', late_fee_per_hour_lkr: '1500', grace_minutes: '60' },
 ];
 
 interface CategoryEditorModalProps {
@@ -1009,10 +1012,10 @@ interface BulkRateRowDraft {
 }
 
 const makeInitialBulkRates = (): BulkRateRowDraft[] => [
-  { period_type: 'HOURLY', label: 'Hourly (1h)', apply_price_usd: false, price_usd: '', apply_price_lkr: false, price_lkr: '', apply_late_usd: false, late_fee_per_hour_usd: '', apply_late_lkr: false, late_fee_per_hour_lkr: '', apply_grace: false, grace_minutes: '' },
-  { period_type: 'CUSTOM', label: 'Half-Day (12h)', apply_price_usd: false, price_usd: '', apply_price_lkr: false, price_lkr: '', apply_late_usd: false, late_fee_per_hour_usd: '', apply_late_lkr: false, late_fee_per_hour_lkr: '', apply_grace: false, grace_minutes: '' },
-  { period_type: 'DAILY', label: 'Daily (24h)', apply_price_usd: false, price_usd: '', apply_price_lkr: false, price_lkr: '', apply_late_usd: false, late_fee_per_hour_usd: '', apply_late_lkr: false, late_fee_per_hour_lkr: '', apply_grace: false, grace_minutes: '' },
-  { period_type: 'WEEKLY', label: 'Weekly (7d)', apply_price_usd: false, price_usd: '', apply_price_lkr: false, price_lkr: '', apply_late_usd: false, late_fee_per_hour_usd: '', apply_late_lkr: false, late_fee_per_hour_lkr: '', apply_grace: false, grace_minutes: '' },
+  { period_type: 'HOURLY', label: periodWithHint('HOURLY'), apply_price_usd: false, price_usd: '', apply_price_lkr: false, price_lkr: '', apply_late_usd: false, late_fee_per_hour_usd: '', apply_late_lkr: false, late_fee_per_hour_lkr: '', apply_grace: false, grace_minutes: '' },
+  { period_type: 'CUSTOM', label: periodWithHint('CUSTOM'), apply_price_usd: false, price_usd: '', apply_price_lkr: false, price_lkr: '', apply_late_usd: false, late_fee_per_hour_usd: '', apply_late_lkr: false, late_fee_per_hour_lkr: '', apply_grace: false, grace_minutes: '' },
+  { period_type: 'DAILY', label: periodWithHint('DAILY'), apply_price_usd: false, price_usd: '', apply_price_lkr: false, price_lkr: '', apply_late_usd: false, late_fee_per_hour_usd: '', apply_late_lkr: false, late_fee_per_hour_lkr: '', apply_grace: false, grace_minutes: '' },
+  { period_type: 'WEEKLY', label: periodWithHint('WEEKLY'), apply_price_usd: false, price_usd: '', apply_price_lkr: false, price_lkr: '', apply_late_usd: false, late_fee_per_hour_usd: '', apply_late_lkr: false, late_fee_per_hour_lkr: '', apply_grace: false, grace_minutes: '' },
 ];
 
 interface BulkCategoryEditorModalProps {

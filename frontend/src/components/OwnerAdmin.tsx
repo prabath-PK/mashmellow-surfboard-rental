@@ -27,6 +27,7 @@ import type {
   ThemeConfig,
   ThemeMode,
 } from '@mashmellow/shared';
+import { periodLabel } from '@mashmellow/shared';
 import { formatDateTime, formatMoney } from '../lib/utils.ts';
 import { applyThemeConfig, DEFAULT_THEME, normalizeThemeConfig } from '../lib/theme.ts';
 import { Button, Card, FieldLabel, Input, Modal, Select, StatusLabel, Textarea } from './ui/primitives.tsx';
@@ -1759,7 +1760,7 @@ const RateRow: React.FC<{
 
   return (
     <tr>
-      <td className="py-2 pr-3 font-semibold text-[#123B50]">{rate.period_type}</td>
+      <td className="py-2 pr-3 font-semibold text-[#123B50]">{periodLabel(rate.period_type)}</td>
       <td className="py-2 pr-2">
         <Input className="h-8 text-xs font-mono w-20" value={usd} onChange={(e) => handleUsdChange(e.target.value)} />
       </td>
