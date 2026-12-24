@@ -1,7 +1,8 @@
 // USD <-> LKR conversion for price inputs. LKR is rounded to whole rupees,
-// USD to cents. Returns '' when the input or the exchange rate is not usable.
+// USD to cents. Negative amounts (credits) convert too. Returns '' when the
+// input or the exchange rate is not usable.
 
-const usable = (n: number) => Number.isFinite(n) && n >= 0;
+const usable = (n: number) => Number.isFinite(n);
 
 export function usdToLkr(usd: string, rate: number): string {
   const n = Number(usd);

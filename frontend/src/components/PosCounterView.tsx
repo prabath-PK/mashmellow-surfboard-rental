@@ -30,6 +30,8 @@ import type {
   SurfboardCategory,
 } from '@mashmellow/shared';
 import { PERIOD_LABELS, PERIOD_TYPES, periodLabel } from '@mashmellow/shared';
+import { lkrToUsd, usdToLkr } from '../lib/currency.ts';
+import { MoneyPairInput } from './ui/MoneyPairInput.tsx';
 import { fileToCompressedDataUrl, formatDateTime, formatMoney } from '../lib/utils.ts';
 import { Button, FieldLabel, Input, Modal, StatusLabel, Textarea } from './ui/primitives.tsx';
 import { NationalityInput } from './NationalityInput.tsx';
@@ -151,6 +153,17 @@ export const PosCounterView: React.FC<PosCounterViewProps> = ({
   );
   const [collectDeposit, setCollectDeposit] = useState(true);
   const [customDeposit, setCustomDeposit] = useState<string>('');
+  const [exchangeRate, setExchangeRate] = useState<number>(300);
+
+  // Switching the rental currency converts a deposit already typed in.
+  const switchCurrency = (next: Currency) => {
+    if (next === currency) return;
+    if (customDeposit.trim() !== '') {
+      const converted = next === 'LKR' ? usdToLkr(customDeposit, exchangeRate) : lkrToUsd(customDeposit, exchangeRate);
+      setCustomDeposit(converted);
+    }
+    setCurrency(next);
+  };
   const [collectPaymentNow, setCollectPaymentNow] = useState(true);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('CASH');
   const [notes, setNotes] = useState('');
@@ -170,6 +183,7 @@ export const PosCounterView: React.FC<PosCounterViewProps> = ({
     fetch('/api/public/catalog')
       .then((r) => r.json())
       .then((data) => {
+        if (Number(data?.exchangeRate) > 0) setExchangeRate(Number(data.exchangeRate));
         if (data?.shop) {
           setShopTerms({
             version: data.shop.terms_version || '2026.1',
@@ -1124,7 +1138,7 @@ export const PosCounterView: React.FC<PosCounterViewProps> = ({
                             <button
                               key={cur}
                               type="button"
-                              onClick={() => setCurrency(cur)}
+                              onClick={() => switchCurrency(cur)}
                               className={`flex-1 py-2.5 text-xs font-bold rounded-lg transition-colors ${
                                 currency === cur ? 'bg-[#123B50] text-white shadow-xs' : 'text-[#263238] hover:bg-white'
                               }`}
@@ -1269,12 +1283,18 @@ export const PosCounterView: React.FC<PosCounterViewProps> = ({
                         Hold Security Deposit
                       </label>
                       {collectDeposit && (
-                        <Input
-                          type="number"
+                        <MoneyPairInput
                           min={0}
                           placeholder={`Default: ${ticketTotals.suggestedDeposit}`}
+                          pairPlaceholder={
+                            currency === 'USD'
+                              ? usdToLkr(String(ticketTotals.suggestedDeposit), exchangeRate)
+                              : lkrToUsd(String(ticketTotals.suggestedDeposit), exchangeRate)
+                          }
                           value={customDeposit}
-                          onChange={(e) => setCustomDeposit(e.target.value)}
+                          onChange={setCustomDeposit}
+                          currency={currency}
+                          exchangeRate={exchangeRate}
                           className="bg-white font-mono font-bold text-[#123B50]"
                         />
                       )}

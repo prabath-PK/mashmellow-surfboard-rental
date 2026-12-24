@@ -28,6 +28,8 @@ import type {
   SurfboardCategory,
 } from '@mashmellow/shared';
 import { PERIOD_LABELS, PERIOD_TYPES, periodLabel } from '@mashmellow/shared';
+import { lkrToUsd, usdToLkr } from '../lib/currency.ts';
+import { MoneyPairInput } from './ui/MoneyPairInput.tsx';
 import { fileToCompressedDataUrl, formatDateTime, formatMoney } from '../lib/utils.ts';
 import { Button, FieldLabel, Input, Modal, Select, StatusLabel, Textarea } from './ui/primitives.tsx';
 
@@ -187,6 +189,11 @@ export const RentalWorkspaceModal: React.FC<RentalWorkspaceModalProps> = ({
   }, [rental?.id, initialReturnItemId, initialTab, initialOpenAddBoard]);
 
   if (!rental) return null;
+
+  // Amounts convert at the rate locked in when this rental was created.
+  const fxRate = Number(rental.exchange_rate_lkr_per_usd) || 300;
+  const toOtherCurrency = (v: string) =>
+    rental.currency === 'USD' ? usdToLkr(v, fxRate) : lkrToUsd(v, fxRate);
 
   const canModifyRental = !['COMPLETED', 'CANCELLED'].includes(rental.status) && !rental.invoice?.finalized_at;
   const readyBoards = availableBoards.filter((b) => b.status === 'AVAILABLE');
@@ -1041,13 +1048,14 @@ export const RentalWorkspaceModal: React.FC<RentalWorkspaceModalProps> = ({
                         <option value="MODERATE">Moderate</option>
                         <option value="MAJOR">Major</option>
                       </Select>
-                      <Input
-                        type="number"
+                      <MoneyPairInput
                         disabled={inspectingItem.mode === 'HANDOVER'}
-                        value={dmg.assessed_fee}
-                        onChange={(e) => {
+                        value={String(dmg.assessed_fee)}
+                        currency={rental.currency}
+                        exchangeRate={fxRate}
+                        onChange={(v) => {
                           const next = [...damagesDraft];
-                          next[idx] = { ...dmg, assessed_fee: Number(e.target.value) };
+                          next[idx] = { ...dmg, assessed_fee: Number(v) };
                           setDamagesDraft(next);
                         }}
                       />
@@ -1491,12 +1499,13 @@ export const RentalWorkspaceModal: React.FC<RentalWorkspaceModalProps> = ({
                                       </div>
                                       <div>
                                         <FieldLabel>Extension Fee ({rental.currency})</FieldLabel>
-                                        <Input
-                                          type="number"
+                                        <MoneyPairInput
                                           min="0"
                                           step="0.01"
                                           value={itemExtendCharge}
-                                          onChange={(e) => setItemExtendCharge(e.target.value)}
+                                          onChange={setItemExtendCharge}
+                                          currency={rental.currency}
+                                          exchangeRate={fxRate}
                                           className="h-9 text-xs bg-white"
                                         />
                                       </div>
@@ -1602,16 +1611,19 @@ export const RentalWorkspaceModal: React.FC<RentalWorkspaceModalProps> = ({
                                           <option value="CUSTOM">Enter Custom Rate</option>
                                         </Select>
                                         {swapRateMode === 'CUSTOM' && (
-                                          <Input
-                                            type="number"
-                                            min="0"
-                                            step="0.01"
-                                            placeholder={`New rate (${rental.currency})`}
-                                            value={swapCustomRate}
-                                            onChange={(e) => setSwapCustomRate(e.target.value)}
-                                            required
-                                            className="mt-2 h-9 text-xs bg-white"
-                                          />
+                                          <div className="mt-2">
+                                            <MoneyPairInput
+                                              min="0"
+                                              step="0.01"
+                                              placeholder={`New rate (${rental.currency})`}
+                                              value={swapCustomRate}
+                                              onChange={setSwapCustomRate}
+                                              currency={rental.currency}
+                                              exchangeRate={fxRate}
+                                              required
+                                              className="h-9 text-xs bg-white"
+                                            />
+                                          </div>
                                         )}
                                       </div>
 
@@ -1723,12 +1735,14 @@ export const RentalWorkspaceModal: React.FC<RentalWorkspaceModalProps> = ({
                 <div className="grid grid-cols-2 gap-2">
                   <div>
                     <FieldLabel>Amount</FieldLabel>
-                    <Input
-                      type="number"
+                    <MoneyPairInput
                       step="0.01"
                       placeholder={String(rental.invoice?.balance_due ?? 0)}
+                      pairPlaceholder={toOtherCurrency(String(rental.invoice?.balance_due ?? 0))}
                       value={payAmount}
-                      onChange={(e) => setPayAmount(e.target.value)}
+                      onChange={setPayAmount}
+                      currency={rental.currency}
+                      exchangeRate={fxRate}
                       required
                     />
                   </div>
@@ -1789,11 +1803,12 @@ export const RentalWorkspaceModal: React.FC<RentalWorkspaceModalProps> = ({
                 )}
 
                 <div className="grid grid-cols-2 gap-2">
-                  <Input
-                    type="number"
-                    placeholder="Amount"
+                  <MoneyPairInput
+                    placeholder={`Amount (${rental.currency})`}
                     value={depositActionAmount}
-                    onChange={(e) => setDepositActionAmount(e.target.value)}
+                    onChange={setDepositActionAmount}
+                    currency={rental.currency}
+                    exchangeRate={fxRate}
                   />
                   <Input placeholder="Deposit note" value={depositNote} onChange={(e) => setDepositNote(e.target.value)} />
                 </div>
@@ -1927,7 +1942,14 @@ export const RentalWorkspaceModal: React.FC<RentalWorkspaceModalProps> = ({
               </div>
               <div>
                 <FieldLabel>Extension Fee ({rental.currency})</FieldLabel>
-                <Input type="number" min="0" step="0.01" value={extendCharge} onChange={(e) => setExtendCharge(e.target.value)} />
+                <MoneyPairInput
+                  min="0"
+                  step="0.01"
+                  value={extendCharge}
+                  onChange={setExtendCharge}
+                  currency={rental.currency}
+                  exchangeRate={fxRate}
+                />
               </div>
               <Input
                 placeholder="Reason (e.g. Swell picked up, added 1 day)"
@@ -1955,7 +1977,14 @@ export const RentalWorkspaceModal: React.FC<RentalWorkspaceModalProps> = ({
               </div>
               <div>
                 <FieldLabel>Amount ({rental.currency}, use negative for credit)</FieldLabel>
-                <Input type="number" step="0.01" value={adjAmount} onChange={(e) => setAdjAmount(e.target.value)} required />
+                <MoneyPairInput
+                  step="0.01"
+                  value={adjAmount}
+                  onChange={setAdjAmount}
+                  currency={rental.currency}
+                  exchangeRate={fxRate}
+                  required
+                />
               </div>
               <Input placeholder="Reason" value={adjReason} onChange={(e) => setAdjReason(e.target.value)} required />
               <Button type="submit" size="sm" variant="outline" className="w-full" disabled={busy}>
