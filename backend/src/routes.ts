@@ -1588,6 +1588,29 @@ apiRouter.post('/requests/:id/reject', requireStaffAuth, requirePermission('requ
   res.json({ ok: true });
 });
 
+// Delete a declined request. Owner only, and only once it has been rejected.
+apiRouter.delete('/requests/:id', requireStaffAuth, requirePermission('*'), (req: StaffAuthRequest, res) => {
+  const requestId = Number(req.params.id);
+  const row = db.prepare('SELECT id, request_code, status FROM rental_requests WHERE id = ?').get(requestId) as
+    | { id: number; request_code: string; status: string }
+    | undefined;
+  if (!row) {
+    res.status(404).json({ error: 'Request not found.' });
+    return;
+  }
+  if (row.status !== 'REJECTED') {
+    res.status(409).json({ error: 'Only rejected requests can be deleted.' });
+    return;
+  }
+  runInTransaction(() => {
+    db.prepare('UPDATE rentals SET request_id = NULL WHERE request_id = ?').run(requestId);
+    db.prepare('DELETE FROM rental_requests WHERE id = ?').run(requestId);
+  });
+  logAudit(req.staffUser!.id, req.staffUser!.name, 'REQUEST_DELETED', 'rental_requests', requestId, { requestCode: row.request_code }, req.ip);
+  broadcastEvent('request:updated', { requestId, status: 'DELETED' });
+  res.json({ ok: true });
+});
+
 // Approve request & atomically allocate specific numbered surfboards (with double-booking lock!)
 apiRouter.post('/requests/:id/approve', requireStaffAuth, requirePermission('requests:manage'), async (req: StaffAuthRequest, res) => {
   const requestId = Number(req.params.id);

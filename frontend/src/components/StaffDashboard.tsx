@@ -21,6 +21,7 @@ import {
   Search,
   Settings,
   SlidersHorizontal,
+  Trash2,
   Users,
   Wrench,
 } from 'lucide-react';
@@ -429,6 +430,19 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
     if (!resp.ok) {
       throw new Error('Could not decline request.');
     }
+    await loadAll();
+  };
+
+  const isOwner = user.role === 'OWNER';
+  const handleDeleteRequest = async (r: RentalRequestRecord) => {
+    if (!window.confirm(`Delete rejected request ${r.request_code} for ${r.customer_name}? This cannot be undone.`)) return;
+    const resp = await authedFetch(`/api/requests/${r.id}`, { method: 'DELETE' });
+    if (!resp.ok) {
+      const data = await resp.json().catch(() => ({}));
+      window.alert(data.error ?? 'Could not delete request.');
+      return;
+    }
+    if (viewingRequest?.id === r.id) setViewingRequest(null);
     await loadAll();
   };
 
@@ -1081,6 +1095,19 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                             >
                               {r.status === 'PENDING' ? 'Open Ticket' : 'View Details'}
                             </Button>
+                            {isOwner && r.status === 'REJECTED' && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="text-[#DC2626] border-[#DC2626]/40 hover:bg-[#DC2626]/5"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  void handleDeleteRequest(r);
+                                }}
+                              >
+                                <Trash2 className="w-3.5 h-3.5" /> Delete
+                              </Button>
+                            )}
                           </div>
                         </Card>
                       ))}
