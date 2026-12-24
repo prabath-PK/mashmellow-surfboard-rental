@@ -331,6 +331,8 @@ export interface DailySummaryResponse {
   date: string;
   serverToday: string;
   isToday: boolean;
+  /** Current LKR per USD. */
+  exchangeRate: number;
   kpis: {
     boardsOut: number;
     boardsAllocated: number;
@@ -395,6 +397,8 @@ export interface DailySummaryResponse {
     currency: Currency;
     resolved: boolean;
     created_at: string;
+    /** LKR per USD locked on the rental. */
+    fx_rate: number;
   }>;
   qrWaitingList: Array<{
     id: number;
@@ -444,6 +448,8 @@ export interface DailySummaryResponse {
     method: PaymentMethod;
     reference: string;
     paid_at: string;
+    /** LKR per USD locked on the rental. */
+    fx_rate: number;
   }>;
   activityFeed: Array<{
     id: string;

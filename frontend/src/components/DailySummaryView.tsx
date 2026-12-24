@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import type { DailySummaryResponse } from '@mashmellow/shared';
 import { periodLabel } from '@mashmellow/shared';
+import { AltAmount } from './ui/AltAmount.tsx';
 import { formatDateTime, formatMoney } from '../lib/utils.ts';
 import { Button, Card, EmptyState, StatusLabel } from './ui/primitives.tsx';
 
@@ -132,6 +133,7 @@ export const DailySummaryView: React.FC<DailySummaryViewProps> = ({
   };
 
   const kpis = data?.kpis;
+  const fxNow = Number(data?.exchangeRate) || 300;
 
   return (
     <div className="space-y-4">
@@ -288,6 +290,7 @@ export const DailySummaryView: React.FC<DailySummaryViewProps> = ({
             {kpis?.damageIncidents ?? 0} issue{(kpis?.damageIncidents ?? 0) === 1 ? '' : 's'}
             {' · '}
             <strong className="text-[#263238]">{formatMoney(kpis?.damageFeeUsdEq ?? 0, 'USD')}</strong>
+            <span className="text-slate-400"> (≈ {formatMoney((kpis?.damageFeeUsdEq ?? 0) * fxNow, 'LKR')})</span>
           </p>
         </button>
 
@@ -322,12 +325,14 @@ export const DailySummaryView: React.FC<DailySummaryViewProps> = ({
             <span className="font-mono font-bold text-[#123B50] tabular-nums">
               {formatMoney(kpis.revenueUsd, 'USD')}
             </span>
+            <AltAmount amount={kpis.revenueUsd} currency="USD" exchangeRate={fxNow} className="text-left" />
           </div>
           <div>
             <span className="text-[11px] text-slate-500 block">Revenue LKR</span>
             <span className="font-mono font-bold text-[#123B50] tabular-nums">
               {formatMoney(kpis.revenueLkr, 'LKR')}
             </span>
+            <AltAmount amount={kpis.revenueLkr} currency="LKR" exchangeRate={fxNow} className="text-left" />
           </div>
           <div>
             <span className="text-[11px] text-slate-500 block">Rentals Opened</span>
@@ -616,8 +621,9 @@ export const DailySummaryView: React.FC<DailySummaryViewProps> = ({
                                 {d.customer_name} · {d.zone} · {d.severity}
                               </p>
                             </div>
-                            <span className="font-mono font-bold text-[#DC2626] shrink-0 tabular-nums">
+                            <span className="font-mono font-bold text-[#DC2626] shrink-0 tabular-nums text-right">
                               {formatMoney(d.assessed_fee, d.currency)}
+                              <AltAmount amount={d.assessed_fee} currency={d.currency} exchangeRate={d.fx_rate} />
                             </span>
                           </div>
                         ))}
@@ -802,8 +808,9 @@ export const DailySummaryView: React.FC<DailySummaryViewProps> = ({
                           </p>
                         </div>
                         <div className="flex items-center gap-3 shrink-0">
-                          <span className="font-mono font-bold text-sm text-[#DC2626] tabular-nums">
+                          <span className="font-mono font-bold text-sm text-[#DC2626] tabular-nums text-right">
                             {formatMoney(d.assessed_fee, d.currency)}
+                            <AltAmount amount={d.assessed_fee} currency={d.currency} exchangeRate={d.fx_rate} />
                           </span>
                           <Button size="sm" variant="outline" onClick={() => onOpenRentalById(d.rental_id)}>
                             Open
@@ -985,8 +992,9 @@ export const DailySummaryView: React.FC<DailySummaryViewProps> = ({
                           </p>
                         </div>
                         <div className="flex items-center gap-3 shrink-0">
-                          <span className="font-mono font-bold text-sm text-[#16A34A] tabular-nums">
+                          <span className="font-mono font-bold text-sm text-[#16A34A] tabular-nums text-right">
                             {formatMoney(p.amount, p.currency)}
+                            <AltAmount amount={p.amount} currency={p.currency} exchangeRate={p.fx_rate} />
                           </span>
                           <Button size="sm" variant="outline" onClick={() => onOpenRentalById(p.rental_id)}>
                             Open

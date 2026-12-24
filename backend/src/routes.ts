@@ -1192,7 +1192,7 @@ apiRouter.get('/dashboard/daily-summary', requireStaffAuth, (req, res) => {
     (sum, d) => sum + (d.currency === 'USD' ? d.assessed_fee : d.assessed_fee / (d.fx_rate || 300)),
     0,
   );
-  const damagedList = damagedRows.map(({ board_id: _bId, fx_rate: _fx, resolved, ...rest }) => ({
+  const damagedList = damagedRows.map(({ board_id: _bId, resolved, ...rest }) => ({
     ...rest,
     resolved: Boolean(resolved),
   }));
@@ -1321,7 +1321,7 @@ apiRouter.get('/dashboard/daily-summary', requireStaffAuth, (req, res) => {
       revenueUsdEq += p.amount / (p.fx_rate || 300);
     }
   }
-  const cleanPaymentsList = paymentsList.map(({ fx_rate: _fx, ...rest }) => rest);
+  const cleanPaymentsList = paymentsList;
 
   // Unified chronological activity feed for the selected date
   const activityFeed: Array<{
@@ -1412,6 +1412,7 @@ apiRouter.get('/dashboard/daily-summary', requireStaffAuth, (req, res) => {
     date: rawDate,
     serverToday,
     isToday,
+    exchangeRate: getLatestExchangeRate(),
     kpis: {
       boardsOut: boardsOutList.length,
       boardsAllocated,

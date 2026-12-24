@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { formatDateTime, formatMoney } from '../lib/utils.ts';
 import { Button, Card, Input, StatusLabel } from './ui/primitives.tsx';
+import { AltAmount } from './ui/AltAmount.tsx';
 
 type ReportPeriod = 'daily' | 'weekly' | 'monthly' | 'custom';
 type ReportType = 'overview' | 'earnings' | 'boards' | 'customers' | 'channels';
@@ -52,6 +53,13 @@ export const ReportsPanel: React.FC<ReportsPanelProps> = ({ authToken }) => {
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+
+  // USD-equivalent figures are also shown in LKR at the report's exchange rate.
+  const fxNow = Number(data?.exchangeRate) || 300;
+  const withLkr = (usd: unknown) => {
+    const n = Number(usd) || 0;
+    return `${formatMoney(n, 'USD')} (≈ ${formatMoney(n * fxNow, 'LKR')})`;
+  };
 
   const loadReport = useCallback(async () => {
     setLoading(true);
@@ -228,16 +236,16 @@ export const ReportsPanel: React.FC<ReportsPanelProps> = ({ authToken }) => {
       tableTitle = 'Business Overview Report';
       headers = ['Metric', 'Value'];
       rows = [
-        ['Total Earnings (USD Eq.)', formatMoney(data.summary.totalEarningsUsdEq, 'USD')],
+        ['Total Earnings (USD Eq.)', withLkr(data.summary.totalEarningsUsdEq)],
         ['Payments Received', String(data.summary.paymentCount)],
         ['Total Rentals', String(data.summary.totalRentals)],
-        ['QR / Link Rentals', `${data.summary.qrRentals} (${formatMoney(data.summary.qrRevenueUsdEq, 'USD')})`],
-        ['Walk-In Rentals', `${data.summary.walkInRentals} (${formatMoney(data.summary.walkInRevenueUsdEq, 'USD')})`],
+        ['QR / Link Rentals', `${data.summary.qrRentals} (${withLkr(data.summary.qrRevenueUsdEq)})`],
+        ['Walk-In Rentals', `${data.summary.walkInRentals} (${withLkr(data.summary.walkInRevenueUsdEq)})`],
         ['QR Requests Submitted', String(data.summary.qrRequestsTotal)],
         ['New Customers', String(data.summary.newCustomers)],
         ['Active Customers', String(data.summary.activeCustomers)],
-        ['Late Fees (USD Eq.)', formatMoney(data.summary.lateFeesUsdEq, 'USD')],
-        ['Damage Fees (USD Eq.)', formatMoney(data.summary.damageFeesUsdEq, 'USD')],
+        ['Late Fees (USD Eq.)', withLkr(data.summary.lateFeesUsdEq)],
+        ['Damage Fees (USD Eq.)', withLkr(data.summary.damageFeesUsdEq)],
       ];
     } else if (reportType === 'earnings') {
       tableTitle = 'Earnings & Payments Report';
@@ -248,7 +256,7 @@ export const ReportsPanel: React.FC<ReportsPanelProps> = ({ authToken }) => {
         p.customer_name || '-',
         p.method,
         formatMoney(p.amount, p.currency),
-        formatMoney(p.amount_usd_eq, 'USD'),
+        withLkr(p.amount_usd_eq),
       ]);
     } else if (reportType === 'boards') {
       tableTitle = 'Board Details & Utilization Report';
@@ -260,7 +268,7 @@ export const ReportsPanel: React.FC<ReportsPanelProps> = ({ authToken }) => {
         `${b.length_ft} / ${b.volume_liters}L`,
         b.status,
         String(b.period_rentals),
-        formatMoney(b.period_revenue_usd_eq, 'USD'),
+        withLkr(b.period_revenue_usd_eq),
       ]);
     } else if (reportType === 'customers') {
       tableTitle = 'Customer Details Report';
@@ -272,7 +280,7 @@ export const ReportsPanel: React.FC<ReportsPanelProps> = ({ authToken }) => {
         c.hotel_or_stay || '-',
         c.tier_name,
         String(c.period_rentals),
-        formatMoney(c.period_spend_usd_eq, 'USD'),
+        withLkr(c.period_spend_usd_eq),
       ]);
     } else {
       tableTitle = 'QR / Link vs Walk-In Report';
@@ -284,7 +292,7 @@ export const ReportsPanel: React.FC<ReportsPanelProps> = ({ authToken }) => {
         r.customer_name,
         r.boards || '-',
         r.status,
-        formatMoney(r.total_usd_eq, 'USD'),
+        withLkr(r.total_usd_eq),
       ]);
     }
 
@@ -470,7 +478,7 @@ export const ReportsPanel: React.FC<ReportsPanelProps> = ({ authToken }) => {
             <Card className="p-4">
               <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Total Earnings</p>
               <p className="text-xl font-extrabold font-mono text-[#123B50] tabular-nums mt-1">
-                {formatMoney(data.summary.totalEarningsUsdEq, 'USD')}
+                {formatMoney(data.summary.totalEarningsUsdEq, 'USD')}<AltAmount inline amount={Number(data.summary.totalEarningsUsdEq)} currency="USD" exchangeRate={fxNow} />
               </p>
               <p className="text-[11px] text-slate-500 mt-0.5">{data.summary.paymentCount} payments</p>
             </Card>
@@ -522,7 +530,7 @@ export const ReportsPanel: React.FC<ReportsPanelProps> = ({ authToken }) => {
                           <span className="text-xs text-slate-500 ml-2">{row.tx_count} payments</span>
                         </div>
                         <span className="font-mono font-bold text-[#123B50] tabular-nums">
-                          {formatMoney(row.total, row.currency)}
+                          {formatMoney(row.total, row.currency)}<AltAmount inline amount={Number(row.total)} currency={row.currency} exchangeRate={fxNow} />
                         </span>
                       </div>
                     ))}
@@ -531,15 +539,15 @@ export const ReportsPanel: React.FC<ReportsPanelProps> = ({ authToken }) => {
                 <div className="pt-2 border-t border-slate-100 grid grid-cols-3 gap-2 text-xs">
                   <div className="rounded-lg bg-[#F5F7F6] p-2.5">
                     <p className="text-slate-500 text-[11px]">Late Fees</p>
-                    <p className="font-mono font-bold text-[#D97706] mt-0.5">{formatMoney(data.summary.lateFeesUsdEq, 'USD')}</p>
+                    <p className="font-mono font-bold text-[#D97706] mt-0.5">{formatMoney(data.summary.lateFeesUsdEq, 'USD')}<AltAmount inline amount={Number(data.summary.lateFeesUsdEq)} currency="USD" exchangeRate={fxNow} /></p>
                   </div>
                   <div className="rounded-lg bg-[#F5F7F6] p-2.5">
                     <p className="text-slate-500 text-[11px]">Damage Fees</p>
-                    <p className="font-mono font-bold text-[#DC2626] mt-0.5">{formatMoney(data.summary.damageFeesUsdEq, 'USD')}</p>
+                    <p className="font-mono font-bold text-[#DC2626] mt-0.5">{formatMoney(data.summary.damageFeesUsdEq, 'USD')}<AltAmount inline amount={Number(data.summary.damageFeesUsdEq)} currency="USD" exchangeRate={fxNow} /></p>
                   </div>
                   <div className="rounded-lg bg-[#F5F7F6] p-2.5">
                     <p className="text-slate-500 text-[11px]">Discounts</p>
-                    <p className="font-mono font-bold text-[#159A9C] mt-0.5">{formatMoney(data.summary.discountsUsdEq, 'USD')}</p>
+                    <p className="font-mono font-bold text-[#159A9C] mt-0.5">{formatMoney(data.summary.discountsUsdEq, 'USD')}<AltAmount inline amount={Number(data.summary.discountsUsdEq)} currency="USD" exchangeRate={fxNow} /></p>
                   </div>
                 </div>
               </Card>
@@ -558,7 +566,7 @@ export const ReportsPanel: React.FC<ReportsPanelProps> = ({ authToken }) => {
                         {data.summary.qrRentals} <span className="text-xs font-normal text-slate-500">({qrShare}%)</span>
                       </p>
                       <p className="text-[11px] font-mono text-slate-600 mt-0.5">
-                        {formatMoney(data.summary.qrRevenueUsdEq, 'USD')} revenue
+                        {formatMoney(data.summary.qrRevenueUsdEq, 'USD')}<AltAmount inline amount={Number(data.summary.qrRevenueUsdEq)} currency="USD" exchangeRate={fxNow} /> revenue
                       </p>
                     </div>
                     <div className="rounded-lg border border-[#F2C078]/60 bg-[#F2C078]/15 p-3">
@@ -567,7 +575,7 @@ export const ReportsPanel: React.FC<ReportsPanelProps> = ({ authToken }) => {
                         {data.summary.walkInRentals} <span className="text-xs font-normal text-slate-500">({walkInShare}%)</span>
                       </p>
                       <p className="text-[11px] font-mono text-slate-600 mt-0.5">
-                        {formatMoney(data.summary.walkInRevenueUsdEq, 'USD')} revenue
+                        {formatMoney(data.summary.walkInRevenueUsdEq, 'USD')}<AltAmount inline amount={Number(data.summary.walkInRevenueUsdEq)} currency="USD" exchangeRate={fxNow} /> revenue
                       </p>
                     </div>
                   </div>
@@ -598,7 +606,7 @@ export const ReportsPanel: React.FC<ReportsPanelProps> = ({ authToken }) => {
                         <td className="py-2.5 px-2 text-right font-mono text-slate-500">{row.maintenance_boards}</td>
                         <td className="py-2.5 px-2 text-right font-mono font-bold text-[#123B50]">{row.period_rentals}</td>
                         <td className="py-2.5 pl-2 text-right font-mono font-bold text-[#123B50]">
-                          {formatMoney(row.period_revenue_usd_eq, 'USD')}
+                          {formatMoney(row.period_revenue_usd_eq, 'USD')}<AltAmount inline amount={Number(row.period_revenue_usd_eq)} currency="USD" exchangeRate={fxNow} />
                         </td>
                       </tr>
                     ))}
@@ -630,7 +638,7 @@ export const ReportsPanel: React.FC<ReportsPanelProps> = ({ authToken }) => {
                                 {m.method} <span className="font-normal text-slate-500">({m.tx_count} tx)</span>
                               </span>
                               <span className="font-mono">
-                                {formatMoney(m.total_usd_eq, 'USD')} ({pct}%)
+                                {formatMoney(m.total_usd_eq, 'USD')}<AltAmount inline amount={Number(m.total_usd_eq)} currency="USD" exchangeRate={fxNow} /> ({pct}%)
                               </span>
                             </div>
                             <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
@@ -659,7 +667,7 @@ export const ReportsPanel: React.FC<ReportsPanelProps> = ({ authToken }) => {
                             />
                           </div>
                           <span className="font-mono font-bold text-[#123B50] w-20 text-right shrink-0">
-                            {formatMoney(d.total_usd_eq, 'USD')}
+                            {formatMoney(d.total_usd_eq, 'USD')}<AltAmount inline amount={Number(d.total_usd_eq)} currency="USD" exchangeRate={fxNow} />
                           </span>
                         </div>
                       ))}
@@ -703,9 +711,9 @@ export const ReportsPanel: React.FC<ReportsPanelProps> = ({ authToken }) => {
                             </span>
                           </td>
                           <td className="py-2 px-2 font-semibold">{p.method}</td>
-                          <td className="py-2 px-2 text-right font-mono">{formatMoney(p.amount, p.currency)}</td>
+                          <td className="py-2 px-2 text-right font-mono">{formatMoney(p.amount, p.currency)}<AltAmount inline amount={Number(p.amount)} currency={p.currency} exchangeRate={fxNow} /></td>
                           <td className="py-2 pl-2 text-right font-mono font-bold text-[#123B50]">
-                            {formatMoney(p.amount_usd_eq, 'USD')}
+                            {formatMoney(p.amount_usd_eq, 'USD')}<AltAmount inline amount={Number(p.amount_usd_eq)} currency="USD" exchangeRate={fxNow} />
                           </td>
                         </tr>
                       ))}
@@ -764,7 +772,7 @@ export const ReportsPanel: React.FC<ReportsPanelProps> = ({ authToken }) => {
                         <td className="py-2 px-2"><StatusLabel status={b.status} /></td>
                         <td className="py-2 px-2 text-right font-mono font-bold text-[#123B50]">{b.period_rentals}</td>
                         <td className="py-2 pl-2 text-right font-mono font-bold text-[#159A9C]">
-                          {formatMoney(b.period_revenue_usd_eq, 'USD')}
+                          {formatMoney(b.period_revenue_usd_eq, 'USD')}<AltAmount inline amount={Number(b.period_revenue_usd_eq)} currency="USD" exchangeRate={fxNow} />
                         </td>
                       </tr>
                     ))}
@@ -825,10 +833,10 @@ export const ReportsPanel: React.FC<ReportsPanelProps> = ({ authToken }) => {
                         {c.qr_rentals} / {c.walkin_rentals}
                       </td>
                       <td className="py-2 px-2 text-right font-mono font-bold text-[#123B50]">
-                        {formatMoney(c.period_spend_usd_eq, 'USD')}
+                        {formatMoney(c.period_spend_usd_eq, 'USD')}<AltAmount inline amount={Number(c.period_spend_usd_eq)} currency="USD" exchangeRate={fxNow} />
                       </td>
                       <td className="py-2 pl-2 text-right font-mono text-slate-600">
-                        {formatMoney(c.lifetime_usd, 'USD')}
+                        {formatMoney(c.lifetime_usd, 'USD')}<AltAmount inline amount={Number(c.lifetime_usd)} currency="USD" exchangeRate={fxNow} />
                       </td>
                     </tr>
                   ))}
@@ -848,7 +856,7 @@ export const ReportsPanel: React.FC<ReportsPanelProps> = ({ authToken }) => {
                     <span className="text-sm font-normal text-slate-500">({qrShare}%)</span>
                   </p>
                   <p className="text-xs text-slate-600 font-mono">
-                    {formatMoney(data.channels.qr.revenueUsdEq, 'USD')} total value
+                    {formatMoney(data.channels.qr.revenueUsdEq, 'USD')}<AltAmount inline amount={Number(data.channels.qr.revenueUsdEq)} currency="USD" exchangeRate={fxNow} /> total value
                   </p>
                 </Card>
 
@@ -859,7 +867,7 @@ export const ReportsPanel: React.FC<ReportsPanelProps> = ({ authToken }) => {
                     <span className="text-sm font-normal text-slate-500">({walkInShare}%)</span>
                   </p>
                   <p className="text-xs text-slate-600 font-mono">
-                    {formatMoney(data.channels.walkIn.revenueUsdEq, 'USD')} total value
+                    {formatMoney(data.channels.walkIn.revenueUsdEq, 'USD')}<AltAmount inline amount={Number(data.channels.walkIn.revenueUsdEq)} currency="USD" exchangeRate={fxNow} /> total value
                   </p>
                 </Card>
 
@@ -955,7 +963,7 @@ export const ReportsPanel: React.FC<ReportsPanelProps> = ({ authToken }) => {
                           <td className="py-2 px-2 font-mono text-slate-600">{r.boards || '-'}</td>
                           <td className="py-2 px-2"><StatusLabel status={r.status} /></td>
                           <td className="py-2 pl-2 text-right font-mono font-bold text-[#123B50]">
-                            {formatMoney(r.total_usd_eq, 'USD')}
+                            {formatMoney(r.total_usd_eq, 'USD')}<AltAmount inline amount={Number(r.total_usd_eq)} currency="USD" exchangeRate={fxNow} />
                           </td>
                         </tr>
                       ))}
