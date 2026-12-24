@@ -675,10 +675,12 @@ export const PosCounterView: React.FC<PosCounterViewProps> = ({
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-mono text-sm font-bold text-[#123B50]">{req.request_code}</span>
                     <span className="text-sm font-semibold text-[#263238]">{req.customer_name}</span>
-                    {req.source === 'STAFF_COUNTER' && (
+                    {req.source === 'STAFF_COUNTER' ? (
                       <span className="rounded-full bg-[#123B50]/10 px-2 py-0.5 text-[10px] font-bold text-[#123B50]">
                         Counter{req.created_by_name ? ` · saved by ${req.created_by_name}` : ''}
                       </span>
+                    ) : (
+                      <span className="rounded-full bg-[#159A9C]/15 px-2 py-0.5 text-[10px] font-bold text-[#159A9C]">QR</span>
                     )}
                     <StatusLabel status={req.status} />
                   </div>
@@ -1448,10 +1450,10 @@ export const PosCounterView: React.FC<PosCounterViewProps> = ({
                     variant="outline"
                     onClick={handleSaveToQueue}
                     disabled={busy}
-                    title="Register the customer and save to the QR Queue; another staff member picks and hands over the boards"
+                    title="Register the customer and add them to the QR Queue; another staff member picks and hands over the boards"
                   >
                     <QrCode className="w-4 h-4" />
-                    {busy ? 'Saving...' : 'Save to QR Queue'}
+                    {busy ? 'Saving...' : 'Save'}
                   </Button>
                 )}
 

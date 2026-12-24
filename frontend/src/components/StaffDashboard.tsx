@@ -1044,10 +1044,12 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                             <div className="flex flex-wrap items-center gap-3">
                               <span className="font-mono text-sm font-bold text-[#123B50]">{r.request_code}</span>
                               <span className="text-sm font-semibold text-[#263238]">{r.customer_name}</span>
-                              {r.source === 'STAFF_COUNTER' && (
+                              {r.source === 'STAFF_COUNTER' ? (
                                 <span className="rounded-full bg-[#123B50]/10 px-2 py-0.5 text-[10px] font-bold text-[#123B50]">
                                   Counter{r.created_by_name ? ` · saved by ${r.created_by_name}` : ''}
                                 </span>
+                              ) : (
+                                <span className="rounded-full bg-[#159A9C]/15 px-2 py-0.5 text-[10px] font-bold text-[#159A9C]">QR</span>
                               )}
                               <StatusLabel status={r.status} />
                             </div>
