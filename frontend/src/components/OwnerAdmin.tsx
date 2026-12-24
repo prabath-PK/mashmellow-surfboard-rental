@@ -1143,8 +1143,9 @@ export const OwnerAdmin: React.FC<OwnerAdminProps> = ({
         <div className="space-y-4">
           <div className="rounded-xl border border-[#159A9C]/35 bg-[#159A9C]/10 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-[#123B50]">
             <span>
-              <strong>Auto-calculating LKR</strong> using active exchange rate:{' '}
-              <span className="font-mono font-bold">1 USD = {activeExchangeRate} LKR</span>. Changing a USD rate or late fee updates its LKR amount automatically.
+              <strong>USD ⇄ LKR linked</strong> at the active exchange rate:{' '}
+              <span className="font-mono font-bold">1 USD = {activeExchangeRate} LKR</span>. Type a price or late fee in
+              either currency and the other one is converted automatically.
             </span>
             {isOwner && (
               <Button size="sm" variant="secondary" onClick={handleSyncAllLkrRates} className="shrink-0">
@@ -1170,13 +1171,9 @@ export const OwnerAdmin: React.FC<OwnerAdminProps> = ({
                     <tr>
                       <th className="py-2 pr-3">Period</th>
                       <th className="py-2 pr-3">USD Rate</th>
-                      <th className="py-2 pr-3">
-                        LKR Rate <span className="font-normal text-[#159A9C]">(auto)</span>
-                      </th>
+                      <th className="py-2 pr-3">LKR Rate</th>
                       <th className="py-2 pr-3">Late/hr (USD)</th>
-                      <th className="py-2 pr-3">
-                        Late/hr (LKR) <span className="font-normal text-[#159A9C]">(auto)</span>
-                      </th>
+                      <th className="py-2 pr-3">Late/hr (LKR)</th>
                       <th className="py-2 pr-3">Grace (min)</th>
                       <th className="py-2 text-right">Action</th>
                     </tr>
@@ -1712,10 +1709,30 @@ const RateRow: React.FC<{
   disabled: boolean;
   onSave: (id: number, updates: Record<string, number>) => void;
 }> = ({ rate, exchangeRate, disabled, onSave }) => {
+  // USD and LKR are linked both ways through the active exchange rate.
+  const rateOk = Number.isFinite(exchangeRate) && exchangeRate > 0;
   const calcLkr = (usdVal: string) => {
     const parsed = Number(usdVal);
-    if (!Number.isFinite(parsed) || parsed < 0 || !Number.isFinite(exchangeRate) || exchangeRate <= 0) return '';
+    if (!Number.isFinite(parsed) || parsed < 0 || !rateOk) return '';
     return String(Math.round(parsed * exchangeRate));
+  };
+  const calcUsd = (lkrVal: string) => {
+    const parsed = Number(lkrVal);
+    if (!Number.isFinite(parsed) || parsed < 0 || !rateOk) return '';
+    return String(Math.round((parsed / exchangeRate) * 100) / 100);
+  };
+  const linked = (
+    setSelf: (v: string) => void,
+    setOther: (v: string) => void,
+    convert: (v: string) => string,
+  ) => (val: string) => {
+    setSelf(val);
+    if (val.trim() === '') {
+      setOther('');
+      return;
+    }
+    const next = convert(val);
+    if (next !== '') setOther(next);
   };
 
   const [usd, setUsd] = useState(String(rate.price_usd));
@@ -1738,38 +1755,29 @@ const RateRow: React.FC<{
     rate.grace_minutes,
   ]);
 
-  const handleUsdChange = (val: string) => {
-    setUsd(val);
-    if (val.trim() === '') {
-      setLkr('');
-      return;
-    }
-    const nextLkr = calcLkr(val);
-    if (nextLkr !== '') setLkr(nextLkr);
-  };
-
-  const handleLateUsdChange = (val: string) => {
-    setLateUsd(val);
-    if (val.trim() === '') {
-      setLateLkr('');
-      return;
-    }
-    const nextLkr = calcLkr(val);
-    if (nextLkr !== '') setLateLkr(nextLkr);
-  };
+  const handleUsdChange = linked(setUsd, setLkr, calcLkr);
+  const handleLkrChange = linked(setLkr, setUsd, calcUsd);
+  const handleLateUsdChange = linked(setLateUsd, setLateLkr, calcLkr);
+  const handleLateLkrChange = linked(setLateLkr, setLateUsd, calcUsd);
+  const linkTitle = `Linked: 1 USD = ${exchangeRate} LKR`;
 
   return (
     <tr>
       <td className="py-2 pr-3 font-semibold text-[#123B50]">{periodLabel(rate.period_type)}</td>
       <td className="py-2 pr-2">
-        <Input className="h-8 text-xs font-mono w-20" value={usd} onChange={(e) => handleUsdChange(e.target.value)} />
+        <Input
+          className="h-8 text-xs font-mono w-20"
+          value={usd}
+          onChange={(e) => handleUsdChange(e.target.value)}
+          title={linkTitle}
+        />
       </td>
       <td className="py-2 pr-2">
         <Input
-          className="h-8 text-xs font-mono w-24 bg-[#F5F7F6]"
+          className="h-8 text-xs font-mono w-24"
           value={lkr}
-          onChange={(e) => setLkr(e.target.value)}
-          title={`Auto-calculated at 1 USD = ${exchangeRate} LKR (editable)`}
+          onChange={(e) => handleLkrChange(e.target.value)}
+          title={linkTitle}
         />
       </td>
       <td className="py-2 pr-2">
@@ -1777,14 +1785,15 @@ const RateRow: React.FC<{
           className="h-8 text-xs font-mono w-20"
           value={lateUsd}
           onChange={(e) => handleLateUsdChange(e.target.value)}
+          title={linkTitle}
         />
       </td>
       <td className="py-2 pr-2">
         <Input
-          className="h-8 text-xs font-mono w-24 bg-[#F5F7F6]"
+          className="h-8 text-xs font-mono w-24"
           value={lateLkr}
-          onChange={(e) => setLateLkr(e.target.value)}
-          title={`Auto-calculated at 1 USD = ${exchangeRate} LKR (editable)`}
+          onChange={(e) => handleLateLkrChange(e.target.value)}
+          title={linkTitle}
         />
       </td>
       <td className="py-2 pr-2">
