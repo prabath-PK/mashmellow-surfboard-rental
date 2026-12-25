@@ -37,6 +37,7 @@ import type {
 import { hasPermission, periodLabel } from '@mashmellow/shared';
 import { MoneyPairInput } from './ui/MoneyPairInput.tsx';
 import { SourceTag } from './ui/SourceTag.tsx';
+import { RentalWhoLine } from './RentalActivityPanel.tsx';
 import { WHATSAPP_UPDATED_EVENT } from './InvoiceWhatsAppPanel.tsx';
 import { formatDateTime, formatMoney } from '../lib/utils.ts';
 import { Button, Card, EmptyState, FieldLabel, Input, Modal, Select, StatusLabel } from './ui/primitives.tsx';
@@ -933,6 +934,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                             </span>
                             <span>Due {formatDateTime(r.expected_return_time)}</span>
                           </div>
+                          <RentalWhoLine activity={r.activity} />
                           {handedOverItems.length > 0 && (
                             <div className="pt-1 flex justify-end">
                               <Button
@@ -989,6 +991,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                                   <span className="font-mono font-bold text-[#123B50]">{r.rental_code}</span>
                                   <SourceTag source={r.source} />
                                 </div>
+                                <RentalWhoLine activity={r.activity} className="mt-1" />
                               </td>
                               <td className="py-3 px-4">
                                 <div className="font-semibold text-[#263238]">{r.customer.full_name}</div>
@@ -2395,6 +2398,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                                   <span className="font-mono">{r.customer.whatsapp_e164}</span> · Boards:{' '}
                                   {r.items.map((it) => `${it.board_number} (${it.length_ft})`).join(', ')}
                                 </p>
+                                <RentalWhoLine activity={r.activity} className="mt-0.5" />
                               </div>
                               <span className="text-xs font-semibold text-[#159A9C] shrink-0">Open →</span>
                             </button>
@@ -2558,6 +2562,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                           <p className="text-[11px] text-slate-500 truncate">
                             {rental.rental_code} · Due {formatDateTime(dueRaw)}
                           </p>
+                          <RentalWhoLine activity={rental.activity} className="mt-0.5" />
                         </div>
                         <span className="text-xs font-semibold text-[#16A34A] shrink-0">Return →</span>
                       </button>
@@ -2629,6 +2634,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                           Boards: {r.items.map((it) => it.board_number).join(', ')} · Due{' '}
                           {formatDateTime(r.expected_return_time)}
                         </p>
+                        <RentalWhoLine activity={r.activity} className="mt-0.5" />
                       </div>
                       <span className="text-xs font-semibold text-[#159A9C] shrink-0">Extend →</span>
                     </button>

@@ -126,3 +126,40 @@ export function RentalActivityPanel({ activity }: { activity?: RentalActivityEnt
     </div>
   );
 }
+
+const SHORT_STEPS: Array<{ step: RentalActivityStep; label: string; title: string }> = [
+  { step: 'REGISTERED', label: 'Reg', title: 'Registered' },
+  { step: 'BOARDS_ASSIGNED', label: 'Boards', title: 'Boards assigned' },
+  { step: 'HANDED_OVER', label: 'Out', title: 'Handed over' },
+  { step: 'COLLECTED', label: 'In', title: 'Collected' },
+];
+
+/**
+ * One short line for rental cards: "Reg Anna · Boards Ben · Out Cara · In —".
+ * A step the guest did on their phone gets a small QR tag.
+ */
+export function RentalWhoLine({ activity, className = '' }: { activity?: RentalActivityEntry[]; className?: string }) {
+  if (!activity) return null;
+  const parts = SHORT_STEPS.map((s) => {
+    const done = activity.filter((e) => e.step === s.step);
+    const names = uniqueNames(done);
+    return { ...s, names, byGuest: done.some((e) => e.channel === 'QR') };
+  });
+  const title = parts.map((p) => `${p.title}: ${p.names.join(', ') || 'not yet'}`).join('\n');
+  return (
+    <p title={title} className={`flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10px] text-slate-500 ${className}`}>
+      {parts.map((p, i) => (
+        <span key={p.step} className="inline-flex items-center gap-1 min-w-0">
+          {i > 0 && <span className="text-slate-300">·</span>}
+          <span className="uppercase tracking-wide text-slate-400">{p.label}</span>
+          {p.names.length ? (
+            <span className="font-semibold text-[#123B50] truncate max-w-[9rem]">{p.names.join(', ')}</span>
+          ) : (
+            <span className="text-slate-300">—</span>
+          )}
+          {p.byGuest && <ChannelTag channel="QR" />}
+        </span>
+      ))}
+    </p>
+  );
+}
