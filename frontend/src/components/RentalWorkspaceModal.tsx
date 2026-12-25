@@ -32,6 +32,7 @@ import { lkrToUsd, usdToLkr } from '../lib/currency.ts';
 import { MoneyPairInput } from './ui/MoneyPairInput.tsx';
 import { AltAmount } from './ui/AltAmount.tsx';
 import { InvoiceWhatsAppPanel } from './InvoiceWhatsAppPanel.tsx';
+import { RentalActivityPanel } from './RentalActivityPanel.tsx';
 import { fileToCompressedDataUrl, formatDateTime, formatMoney } from '../lib/utils.ts';
 import { Button, FieldLabel, Input, Modal, Select, StatusLabel, Textarea } from './ui/primitives.tsx';
 
@@ -808,6 +809,8 @@ export const RentalWorkspaceModal: React.FC<RentalWorkspaceModalProps> = ({
             {error}
           </div>
         )}
+
+        <RentalActivityPanel activity={rental.activity} />
 
         {/* Workspace Sub-tabs */}
         <div className="w-full sm:w-fit overflow-x-auto no-scrollbar">

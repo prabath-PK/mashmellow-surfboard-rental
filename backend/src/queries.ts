@@ -8,10 +8,14 @@ import type {
   InspectionRecord,
   InvoiceRecord,
   PaymentRecord,
+  RentalActivityEntry,
+  RentalActivityStep,
   RentalDetail,
   RentalItemDetail,
   SurfboardCategory,
+  WhatsAppMessageStatus,
 } from '@mashmellow/shared';
+import { WHATSAPP_STATUS_LABELS } from '@mashmellow/shared';
 
 export function getCategoriesWithRatesAndCounts(): SurfboardCategory[] {
   const cats = db.prepare('SELECT * FROM surfboard_categories ORDER BY id ASC').all() as Array<{
@@ -218,11 +222,222 @@ export function getRentalDetailById(rentalId: number): RentalDetail | null {
     deposit: deposit ?? null,
     invoice: invoice ?? null,
     adjustments,
+    activity: getRentalActivity(rentalId),
   };
+}
+
+type AuditRow = {
+  actor_name: string;
+  action: string;
+  entity_type: string;
+  entity_id: string;
+  details_json: string;
+  created_at: string;
+};
+
+function money(amount: unknown, currency: string): string {
+  const n = Number(amount);
+  if (!Number.isFinite(n)) return '';
+  return `${currency} ${n.toLocaleString('en-US', { maximumFractionDigits: currency === 'LKR' ? 0 : 2 })}`;
+}
+
+/**
+ * Who did each step of a rental, built from the audit log (which already
+ * records the staff member and time for every action) plus the request row
+ * for a guest's own QR check-in. Oldest first.
+ */
+export function getRentalActivity(rentalId: number): RentalActivityEntry[] {
+  const rental = db.prepare('SELECT id, request_id, currency FROM rentals WHERE id = ?').get(rentalId) as
+    | { id: number; request_id: number | null; currency: string }
+    | undefined;
+  if (!rental) return [];
+  const cur = rental.currency;
+
+  const boardNumber = (id: unknown): string => {
+    const row = db.prepare('SELECT board_number FROM surfboards WHERE id = ?').get(Number(id)) as
+      | { board_number: string }
+      | undefined;
+    return row?.board_number ?? '';
+  };
+  const boardsText = (nums: unknown): string => {
+    const list = Array.isArray(nums) ? nums.map(String).filter(Boolean) : [];
+    if (!list.length) return '';
+    return `${list.length === 1 ? 'Board' : 'Boards'} ${list.join(', ')}`;
+  };
+
+  const entries: RentalActivityEntry[] = [];
+  const staff = (step: RentalActivityStep, label: string, detail: string, actor: string, at: string) =>
+    entries.push({ step, label, detail, actor_name: actor || 'Staff', actor_kind: 'STAFF', channel: 'COUNTER', at });
+  const guest = (step: RentalActivityStep, label: string, detail: string, actor: string, at: string) =>
+    entries.push({ step, label, detail, actor_name: actor || 'Guest', actor_kind: 'GUEST', channel: 'QR', at });
+
+  // 1. Registration: the guest's own QR check-in, or staff saving it to the QR Queue.
+  if (rental.request_id) {
+    const reqRow = db
+      .prepare(
+        `SELECT r.request_code, r.source, r.created_by_name, r.created_at, c.full_name
+         FROM rental_requests r JOIN customers c ON c.id = r.customer_id WHERE r.id = ?`,
+      )
+      .get(rental.request_id) as
+      | { request_code: string; source: string; created_by_name: string; created_at: string; full_name: string }
+      | undefined;
+    if (reqRow) {
+      if (reqRow.source === 'STAFF_COUNTER') {
+        staff('REGISTERED', 'Guest registered', 'Saved to the QR Queue at the counter', reqRow.created_by_name, reqRow.created_at);
+      } else {
+        guest('REGISTERED', 'Guest registered', 'Checked in by scanning the QR code', reqRow.full_name, reqRow.created_at);
+      }
+    }
+  }
+
+  // 2. Everything else from the audit log, for this rental and its request,
+  //    inspections, payments, deposit and invoice.
+  const inspectionIds = (
+    db.prepare('SELECT id FROM inspections WHERE rental_id = ?').all(rentalId) as Array<{ id: number }>
+  ).map((r) => String(r.id));
+  const paymentIds = (
+    db.prepare('SELECT id FROM payments WHERE rental_id = ?').all(rentalId) as Array<{ id: number }>
+  ).map((r) => String(r.id));
+  const invoiceIds = (
+    db.prepare('SELECT id FROM invoices WHERE rental_id = ?').all(rentalId) as Array<{ id: number }>
+  ).map((r) => String(r.id));
+
+  const clauses: string[] = ["(entity_type IN ('rentals','deposits') AND entity_id = ?)"];
+  const params: string[] = [String(rentalId)];
+  const addIn = (type: string, ids: string[]) => {
+    if (!ids.length) return;
+    clauses.push(`(entity_type = '${type}' AND entity_id IN (${ids.map(() => '?').join(',')}))`);
+    params.push(...ids);
+  };
+  if (rental.request_id) addIn('rental_requests', [String(rental.request_id)]);
+  addIn('inspections', inspectionIds);
+  addIn('payments', paymentIds);
+  addIn('invoices', invoiceIds);
+
+  const audits = db
+    .prepare(
+      `SELECT actor_name, action, entity_type, entity_id, details_json, created_at
+       FROM audit_logs WHERE ${clauses.join(' OR ')} ORDER BY id ASC`,
+    )
+    .all(...params) as AuditRow[];
+
+  for (const a of audits) {
+    let d: Record<string, any> = {};
+    try {
+      d = JSON.parse(a.details_json || '{}');
+    } catch {
+      d = {};
+    }
+    const who = a.actor_name;
+    switch (a.action) {
+      case 'REQUEST_APPROVED_ALLOCATED':
+        staff('BOARDS_ASSIGNED', 'Boards assigned', boardsText(d.boardNumbers), who, a.created_at);
+        break;
+      case 'COUNTER_RENTAL_CREATED': {
+        const nums = (
+          db
+            .prepare(
+              `SELECT b.board_number FROM rental_items ri JOIN surfboards b ON b.id = ri.board_id
+               WHERE ri.rental_id = ? ORDER BY ri.id ASC`,
+            )
+            .all(rentalId) as Array<{ board_number: string }>
+        ).map((r) => r.board_number);
+        // A walk-in is registered and given boards in one go at the POS.
+        if (!rental.request_id) staff('REGISTERED', 'Guest registered', 'Walk-in at the POS', who, a.created_at);
+        staff('BOARDS_ASSIGNED', 'Boards assigned', boardsText(nums), who, a.created_at);
+        break;
+      }
+      case 'HANDOVER_CONFIRMED':
+        staff('HANDED_OVER', 'Board handed over', boardsText([boardNumber(d.boardId)]) + ' · checked', who, a.created_at);
+        break;
+      case 'QUICK_RELEASE_BOARD':
+        staff(
+          'HANDED_OVER',
+          'Board handed over',
+          `${boardsText((Array.isArray(d.boardIds) ? d.boardIds : []).map(boardNumber))} · quick release`,
+          who,
+          a.created_at,
+        );
+        break;
+      case 'GUEST_HANDOVER_CONFIRMED':
+        guest('GUEST_CONFIRMED', 'Guest confirmed handover', 'Signed on the guest pass', who, a.created_at);
+        break;
+      case 'BOARD_RETURN_INSPECTED': {
+        const notes = [boardsText([boardNumber(d.boardId)])];
+        if (d.hasDamage) notes.push('damage noted');
+        if (Number(d.lateFee) > 0) notes.push(`late fee ${money(d.lateFee, cur)}`);
+        staff('COLLECTED', 'Board collected', notes.filter(Boolean).join(' · '), who, a.created_at);
+        break;
+      }
+      case 'GUEST_RETURN_ACKNOWLEDGED':
+        guest('GUEST_ACK_RETURN', 'Guest acknowledged return', 'Signed on the guest pass', who, a.created_at);
+        break;
+      case 'BOARD_EXTENDED':
+      case 'RENTAL_EXTENDED':
+        staff(
+          'EXTENDED',
+          'Time extended',
+          [d.boardNumber ? `Board ${d.boardNumber}` : 'Whole rental', d.reason].filter(Boolean).join(' · '),
+          who,
+          a.created_at,
+        );
+        break;
+      case 'BOARD_SWAPPED':
+        staff('BOARD_SWAPPED', 'Board swapped', `${d.oldBoard ?? '?'} → ${d.newBoard ?? '?'}`, who, a.created_at);
+        break;
+      case 'BOARDS_ADDED_TO_RENTAL':
+        staff('BOARDS_ADDED', 'Boards added', boardsText(d.addedBoards), who, a.created_at);
+        break;
+      case 'RENTAL_ADJUSTMENT_ADDED':
+        staff(
+          'ADJUSTMENT',
+          'Price adjusted',
+          [String(d.adjustmentType ?? '').replace(/_/g, ' ').toLowerCase(), money(d.amount, cur), d.reason]
+            .filter(Boolean)
+            .join(' · '),
+          who,
+          a.created_at,
+        );
+        break;
+      case 'PAYMENT_RECORDED':
+        staff('PAYMENT', 'Payment taken', [money(d.payAmt, cur), d.method].filter(Boolean).join(' · '), who, a.created_at);
+        break;
+      case 'INVOICE_FINALIZED':
+        staff('INVOICE', 'Invoice finalized', String(d.invoiceNumber ?? ''), who, a.created_at);
+        break;
+      default:
+        if (a.action.startsWith('DEPOSIT_')) {
+          const kinds: Record<string, string> = { COLLECT: 'collected', REFUND: 'refunded', FORFEIT: 'kept (forfeited)' };
+          const raw = a.action.slice('DEPOSIT_'.length);
+          const kind = kinds[raw] ?? raw.toLowerCase().replace(/_/g, ' ');
+          staff('DEPOSIT', `Deposit ${kind}`, money(d.amount, cur), who, a.created_at);
+        }
+    }
+  }
+
+  // 3. Invoices sent through WhatsApp.
+  if (invoiceIds.length) {
+    const sent = db
+      .prepare(
+        `SELECT sent_by_name, status, created_at FROM whatsapp_messages
+         WHERE rental_id = ? ORDER BY id ASC`,
+      )
+      .all(rentalId) as Array<{ sent_by_name: string; status: string; created_at: string }>;
+    for (const m of sent) {
+      staff('WHATSAPP', 'Invoice sent on WhatsApp', WHATSAPP_STATUS_LABELS[m.status as WhatsAppMessageStatus] ?? m.status, m.sent_by_name, m.created_at);
+    }
+  }
+
+  // Oldest first; the sort is stable, so same-second steps keep their order.
+  return entries.sort((x, y) => (x.at < y.at ? -1 : x.at > y.at ? 1 : 0));
 }
 
 export function getRentalDetailByToken(token: string): RentalDetail | null {
   const row = db.prepare('SELECT id FROM rentals WHERE guest_access_token = ?').get(token) as { id: number } | undefined;
   if (!row) return null;
-  return getRentalDetailById(row.id);
+  const rental = getRentalDetailById(row.id);
+  if (!rental) return null;
+  // The guest pass does not show staff names.
+  const { activity: _staffOnly, ...forGuest } = rental;
+  return forGuest;
 }

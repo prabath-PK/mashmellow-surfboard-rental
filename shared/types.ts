@@ -344,6 +344,40 @@ export interface RentalDetail {
     reason: string;
     created_at: string;
   }>;
+  /** Who did each step, oldest first. Staff screens only: left out of the guest pass. */
+  activity?: RentalActivityEntry[];
+}
+
+/** The main steps of a rental, plus the other things staff can do to it. */
+export type RentalActivityStep =
+  | 'REGISTERED'
+  | 'BOARDS_ASSIGNED'
+  | 'HANDED_OVER'
+  | 'GUEST_CONFIRMED'
+  | 'COLLECTED'
+  | 'GUEST_ACK_RETURN'
+  | 'EXTENDED'
+  | 'BOARD_SWAPPED'
+  | 'BOARDS_ADDED'
+  | 'ADJUSTMENT'
+  | 'PAYMENT'
+  | 'DEPOSIT'
+  | 'INVOICE'
+  | 'WHATSAPP';
+
+export interface RentalActivityEntry {
+  step: RentalActivityStep;
+  /** Short heading, e.g. "Boards assigned". */
+  label: string;
+  /** Extra facts, e.g. "Boards 04, 12". */
+  detail: string;
+  /** Staff member's name, or the guest's name when the guest did it on their phone. */
+  actor_name: string;
+  actor_kind: 'STAFF' | 'GUEST';
+  /** QR: done by the guest through the QR check-in or guest pass. COUNTER: done by staff. */
+  channel: 'QR' | 'COUNTER';
+  /** SQLite UTC time, "YYYY-MM-DD HH:MM:SS". */
+  at: string;
 }
 
 export interface DailySummaryResponse {
