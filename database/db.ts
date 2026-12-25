@@ -435,6 +435,7 @@ export function initSchemaAndSeed(): void {
   `);
 
   migrateWhatsApp();
+  migratePasskeys();
   seedInitialData();
   grantWhatsAppInvoicePermissionOnce();
 }
@@ -444,6 +445,29 @@ export function initSchemaAndSeed(): void {
  * message sent, and the status webhooks Meta posts back (stored once each, so
  * a repeated webhook changes nothing).
  */
+/**
+ * Fingerprint / face sign-in (WebAuthn passkeys). One row per phone a staff
+ * member turned it on for. Only the phone's public key is kept: the
+ * fingerprint or face never leaves the phone.
+ */
+function migratePasskeys(): void {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS staff_passkeys (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      staff_user_id INTEGER NOT NULL REFERENCES staff_users(id) ON DELETE CASCADE,
+      credential_id TEXT NOT NULL UNIQUE,
+      public_key BLOB NOT NULL,
+      sign_count INTEGER NOT NULL DEFAULT 0,
+      transports TEXT NOT NULL DEFAULT '',
+      rp_id TEXT NOT NULL,
+      device_label TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      last_used_at TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_staff_passkeys_user ON staff_passkeys(staff_user_id);
+  `);
+}
+
 function migrateWhatsApp(): void {
   const customerCols = db.prepare('PRAGMA table_info(customers)').all() as Array<{ name: string }>;
   const addCustomerCol = (name: string, ddl: string) => {

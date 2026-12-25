@@ -3,13 +3,23 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Delete, KeyRound, Lock, QrCode, ShieldCheck } from 'lucide-react';
+import { Delete, Fingerprint, KeyRound, Lock, QrCode, ShieldCheck } from 'lucide-react';
 import type { StaffUserPublic } from '@mashmellow/shared';
 import { GuestPortal } from './components/GuestPortal.tsx';
 import { StaffDashboard } from './components/StaffDashboard.tsx';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallButton.tsx';
 import { Button, Card, FieldLabel, Input } from './components/ui/primitives.tsx';
 import { applyThemeConfig } from './lib/theme.ts';
+import { BiometricOffer } from './components/BiometricSignIn.tsx';
+import {
+  biometricSignIn,
+  biometricUnavailableReason,
+  canUseBiometrics,
+  forgetBiometric,
+  getSavedBiometric,
+  wasOfferDismissed,
+  type SavedBiometric,
+} from './lib/biometric.ts';
 
 const PIN_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
 
@@ -47,6 +57,61 @@ export default function App() {
   const [authBusy, setAuthBusy] = useState(false);
   const [shopName, setShopName] = useState('Mashmellow Surfboard POS');
   const submittingPinRef = useRef(false);
+
+  // Fingerprint / face sign-in on this phone
+  const [bioAvailable, setBioAvailable] = useState(false);
+  const [bioChecked, setBioChecked] = useState(false);
+  const [savedBio, setSavedBio] = useState<SavedBiometric | null>(() => getSavedBiometric());
+  const [bioOffer, setBioOffer] = useState<{ token: string; user: StaffUserPublic } | null>(null);
+  const bioAutoTriedRef = useRef(false);
+
+  useEffect(() => {
+    let live = true;
+    void canUseBiometrics().then((ok) => {
+      if (!live) return;
+      setBioAvailable(ok);
+      setBioChecked(true);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  /** After a PIN or password sign-in: offer fingerprint once, on a phone that can do it. */
+  const maybeOfferBiometric = useCallback(
+    (token: string, user: StaffUserPublic) => {
+      if (!bioAvailable || user.id <= 0) return;
+      if (getSavedBiometric()?.userId === user.id) return;
+      if (wasOfferDismissed(user.id)) return;
+      setBioOffer({ token, user });
+    },
+    [bioAvailable],
+  );
+
+  const signInWithBiometric = useCallback(async () => {
+    const saved = getSavedBiometric();
+    if (!saved || authBusy) return;
+    setAuthError('');
+    setAuthBusy(true);
+    try {
+      const r = await biometricSignIn(saved);
+      if (r.ok) {
+        setAuthToken(r.token);
+        setStaffUser(r.user);
+        setManualLock(false);
+        setViewMode('pos');
+        setPin('');
+        setPassword('');
+      } else {
+        if (r.removed) setSavedBio(null);
+        if (!r.cancelled) setAuthError(r.error);
+      }
+    } catch {
+      setAuthError('Network error while connecting to POS server.');
+    } finally {
+      setAuthBusy(false);
+    }
+  }, [authBusy]);
 
   const enterDevSession = async () => {
     setAuthError('');
@@ -121,6 +186,7 @@ export default function App() {
         setViewMode('pos');
         setPin('');
         setPassword('');
+        maybeOfferBiometric(data.token, data.user);
       }
     } catch {
       setAuthError('Network error while connecting to POS server.');
@@ -129,7 +195,7 @@ export default function App() {
       setAuthBusy(false);
       submittingPinRef.current = false;
     }
-  }, []);
+  }, [maybeOfferBiometric]);
 
   const appendPinDigit = useCallback(
     (digit: string) => {
@@ -158,6 +224,18 @@ export default function App() {
     setAuthError('');
     setPin('');
   }, [authBusy]);
+
+  const showBioSignIn =
+    bioAvailable && Boolean(savedBio) && !needsOwnerSetup && !loadingAuthStatus && !(authToken && staffUser);
+
+  // The sign-in screen opens straight to the fingerprint / face prompt. Not
+  // after pressing Sign out, so someone else can sign in. Some phones need a
+  // tap first; then the button below does it.
+  useEffect(() => {
+    if (!showBioSignIn || manualLock || viewMode !== 'pos' || bioAutoTriedRef.current || devBypassAvailable) return;
+    bioAutoTriedRef.current = true;
+    void signInWithBiometric();
+  }, [showBioSignIn, manualLock, viewMode, devBypassAvailable, signInWithBiometric]);
 
   // Allow typing the 4-digit PIN on a physical keyboard too
   useEffect(() => {
@@ -224,6 +302,7 @@ export default function App() {
           setHasPinUsers(true);
           setLoginMode('pin');
         }
+        if (!needsOwnerSetup) maybeOfferBiometric(data.token, data.user);
       }
     } catch {
       setAuthError('Network error while connecting to POS server.');
@@ -241,6 +320,9 @@ export default function App() {
     setLoginModePicked(false);
     setManualLock(true);
     setViewMode('pos');
+    setBioOffer(null);
+    // It may have been turned on or off from the menu meanwhile.
+    setSavedBio(getSavedBiometric());
   };
 
   return (
@@ -300,6 +382,8 @@ export default function App() {
                     ? 'Opening Mashmellow POS...'
                     : needsOwnerSetup
                     ? 'Initialize Shop POS Owner'
+                    : showBioSignIn
+                    ? 'Welcome back'
                     : loginMode === 'pin'
                     ? 'Enter 4-Digit PIN'
                     : 'Counter POS Sign In'}
@@ -309,6 +393,8 @@ export default function App() {
                     ? 'Connecting to counter POS server.'
                     : needsOwnerSetup
                     ? 'Create the initial Owner login with a 4-digit PIN (or password) to lock the POS terminal.'
+                    : showBioSignIn
+                    ? 'Use your fingerprint or face, or your 4-digit PIN.'
                     : loginMode === 'pin'
                     ? 'Tap your personal 4-digit PIN to sign in instantly.'
                     : 'Sign in with your username and password.'}
@@ -332,6 +418,29 @@ export default function App() {
                       </Button>
                       <p className="text-[11px] text-center text-slate-500">
                         Or fill the form below whenever you are ready to enable Owner login.
+                      </p>
+                    </div>
+                  )}
+
+                  {showBioSignIn && savedBio && (
+                    <div className="space-y-2 pb-4 border-b border-slate-200">
+                      <Button type="button" size="lg" className="w-full" onClick={signInWithBiometric} disabled={authBusy}>
+                        <Fingerprint className="w-5 h-5" />
+                        {authBusy ? 'Waiting for fingerprint...' : `Sign in as ${savedBio.userName}`}
+                      </Button>
+                      <p className="text-[11px] text-center text-slate-500">
+                        Fingerprint or face.{' '}
+                        <button
+                          type="button"
+                          className="font-semibold text-slate-500 hover:text-[#159A9C] hover:underline"
+                          onClick={() => {
+                            forgetBiometric();
+                            setSavedBio(null);
+                            setAuthError('');
+                          }}
+                        >
+                          Not {savedBio.userName}? Forget on this phone
+                        </button>
                       </p>
                     </div>
                   )}
@@ -533,6 +642,13 @@ export default function App() {
                 </>
               )}
 
+              {bioChecked && !bioAvailable && biometricUnavailableReason() && !needsOwnerSetup && !loadingAuthStatus && (
+                <p className="text-[11px] text-center text-slate-400 flex items-center justify-center gap-1.5">
+                  <Fingerprint className="w-3.5 h-3.5 shrink-0" />
+                  {biometricUnavailableReason()}
+                </p>
+              )}
+
               <div className="pt-4 border-t border-slate-200 flex items-center justify-between text-xs text-slate-500">
                 <span>104 Surfboards · USD & LKR</span>
                 <button
@@ -546,6 +662,17 @@ export default function App() {
             </Card>
           </main>
         </div>
+      )}
+
+      {bioOffer && authToken && staffUser && (
+        <BiometricOffer
+          token={bioOffer.token}
+          user={bioOffer.user}
+          onClose={(enabled) => {
+            setBioOffer(null);
+            if (enabled) setSavedBio(getSavedBiometric());
+          }}
+        />
       )}
 
       <OfflineIndicator />

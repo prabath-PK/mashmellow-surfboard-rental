@@ -12,6 +12,7 @@
   "dependencies": {
     "@mashmellow/database": "*",
     "@mashmellow/shared": "*",
+    "@simplewebauthn/server": "^14.2.1",
     "dotenv": "^17.2.3",
     "express": "^4.21.2",
     "pdfkit": "^0.21.0",

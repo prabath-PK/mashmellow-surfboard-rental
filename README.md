@@ -49,6 +49,7 @@ The demo opens without a login and runs on built-in sample data, so you can expl
 
 ### Administration
 - Staff accounts with Owner, Manager and Staff roles and permissions; sign-in by password or a personal 4-digit PIN.
+- Fingerprint or face sign-in on staff phones (passkeys): after the first PIN or password sign-in, staff can turn it on for their own phone. The fingerprint never leaves the phone; the owner can turn it off per staff member. Needs an `https` address (or `localhost`).
 - Shop profile, terms and conditions, USD to LKR exchange rate, QR kiosk settings and light/dark theme.
 - Data tools: download a full JSON backup, and remove old records by type and date range with a preview first.
 - Every important action is written to an audit log.
@@ -93,6 +94,7 @@ Settings are read from a `.env` file in the project root. Copy [.env.example](.e
 | `SESSION_SECRET` | Key for signing staff sessions (16+ characters). Set it in production so sessions survive restarts. |
 | `APP_URL` | Public address of the app, used in QR codes and guest links. |
 | `META_WHATSAPP_ACCESS_TOKEN`, `META_WHATSAPP_PHONE_NUMBER_ID`, `META_WHATSAPP_BUSINESS_ACCOUNT_ID`, `META_WHATSAPP_APP_SECRET`, `META_WHATSAPP_WEBHOOK_VERIFY_TOKEN`, `META_WHATSAPP_API_VERSION`, `WHATSAPP_INVOICE_TEMPLATE_NAME`, `WHATSAPP_TEMPLATE_LANGUAGE` | WhatsApp Business Cloud API, for sending invoice PDFs from the business number. Server-only secrets. See [docs/whatsapp-setup.md](docs/whatsapp-setup.md). The older `WHATSAPP_ACCESS_TOKEN` / `WHATSAPP_PHONE_NUMBER_ID` names still work but are deprecated. |
+| `WEBAUTHN_ORIGINS`, `WEBAUTHN_RP_ID` | Optional, for fingerprint sign-in behind a proxy: the public address(es) of the app, e.g. `https://pos.example.com`, and its domain. Leave empty when the app is reached directly at its own address. |
 | `PORT` | Server port (default `3000`). |
 | `DATA_DIR` | Folder for the database and uploads (default `database/data`). Point it at a persistent disk on a server. |
 

@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   Coins,
   Database,
+  Fingerprint,
   KeyRound,
   Lock,
   MessageCircle,
@@ -956,6 +957,35 @@ export const OwnerAdmin: React.FC<OwnerAdminProps> = ({
                             </span>
                           ) : (
                             <span className="text-[11px] font-medium text-slate-500">Password Only</span>
+                          )}
+                          {Number(u.passkey_count) > 0 && (
+                            <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                              <span
+                                className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#123B50]"
+                                title="Signs in with fingerprint or face on these phones"
+                              >
+                                <Fingerprint className="w-3 h-3 text-[#159A9C]" />
+                                Fingerprint · {u.passkey_count} {Number(u.passkey_count) === 1 ? 'phone' : 'phones'}
+                              </span>
+                              {isOwner && (
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    if (
+                                      !window.confirm(
+                                        `Turn off fingerprint sign-in on all of ${u.name}'s phones? They can still sign in with their PIN or password.`,
+                                      )
+                                    )
+                                      return;
+                                    const ok = await authedJson(`/api/admin/staff/${u.id}/passkeys`, 'DELETE', {});
+                                    if (ok) loadAdmin();
+                                  }}
+                                  className="text-[11px] font-semibold text-[#DC2626] hover:underline"
+                                >
+                                  Turn off
+                                </button>
+                              )}
+                            </div>
                           )}
                         </td>
                         <td className="py-2.5">

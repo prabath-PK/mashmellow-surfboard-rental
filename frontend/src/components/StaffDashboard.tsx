@@ -38,6 +38,7 @@ import { hasPermission, periodLabel } from '@mashmellow/shared';
 import { MoneyPairInput } from './ui/MoneyPairInput.tsx';
 import { SourceTag } from './ui/SourceTag.tsx';
 import { RentalWhoLine } from './RentalActivityPanel.tsx';
+import { BiometricSetting } from './BiometricSignIn.tsx';
 import { WHATSAPP_UPDATED_EVENT } from './InvoiceWhatsAppPanel.tsx';
 import { formatDateTime, formatMoney } from '../lib/utils.ts';
 import { Button, Card, EmptyState, FieldLabel, Input, Modal, Select, StatusLabel } from './ui/primitives.tsx';
@@ -713,6 +714,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
               </button>
             )}
           </div>
+          <BiometricSetting token={authToken} user={user} tone="navy" />
           <div className="flex items-center gap-1.5">
             <Button
               size="sm"
@@ -2233,6 +2235,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
             <div className="flex flex-wrap gap-2">
               <PWAInstallButton showFallbackGuide tone="light" />
             </div>
+            <BiometricSetting token={authToken} user={user} />
             <div className="grid grid-cols-3 gap-2">
               <Button
                 size="sm"

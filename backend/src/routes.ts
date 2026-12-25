@@ -37,6 +37,7 @@ import { generateInvoicePdfBuffer } from './pdf.ts';
 import { sendOrPrepareWhatsApp } from './whatsapp.ts';
 import { isSendingConfigured } from './whatsapp/config.ts';
 import { whatsappApiRouter } from './whatsapp/routes.ts';
+import { passkeyRouter } from './passkeys.ts';
 import { recordSignupConsent } from './whatsapp/store.ts';
 import { broadcastEvent } from './ws.ts';
 import type { Currency, PeriodType, RentalRequestItemInput, StaffRoleName } from '@mashmellow/shared';
@@ -46,6 +47,7 @@ export const apiRouter = express.Router();
 
 // Invoice sending over the WhatsApp Cloud API, consent and WhatsApp settings.
 apiRouter.use(whatsappApiRouter);
+apiRouter.use(passkeyRouter);
 
 // ---------------------------------------------------------------------------
 // 1. AUTHENTICATION & FIRST-RUN OWNER SETUP
@@ -3952,6 +3954,7 @@ apiRouter.get('/admin/overview', requireStaffAuth, requirePermission('settings:v
     .prepare(
       `SELECT u.id, u.name, u.email, u.active, u.created_at,
               CASE WHEN u.pin_hash IS NOT NULL AND u.pin_hash != '' THEN 1 ELSE 0 END as has_pin,
+              (SELECT COUNT(*) FROM staff_passkeys p WHERE p.staff_user_id = u.id) as passkey_count,
               r.name as role
        FROM staff_users u
        JOIN staff_roles r ON u.role_id = r.id
