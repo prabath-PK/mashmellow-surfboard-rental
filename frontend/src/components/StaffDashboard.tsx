@@ -94,7 +94,9 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
   const [loading, setLoading] = useState(true);
 
   // Filters
-  const [rentalFilter, setRentalFilter] = useState('');
+  // OPEN = still in progress (not completed or cancelled), so finished rentals drop off the list.
+  const [rentalFilter, setRentalFilter] = useState('OPEN');
+  const [queueView, setQueueView] = useState<'waiting' | 'rented' | 'rejected'>('waiting');
   const [rentalSearch, setRentalSearch] = useState('');
   const [boardSearch, setBoardSearch] = useState('');
   const [boardCatFilter, setBoardCatFilter] = useState(0);
@@ -486,7 +488,11 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
 
   const filteredRentals = useMemo(() => {
     return rentals.filter((r) => {
-      if (rentalFilter && r.status !== rentalFilter) return false;
+      const finished = r.status === 'COMPLETED' || r.status === 'CANCELLED';
+      // A search looks through finished rentals too, so old bookings can still be found.
+      if (rentalFilter === 'OPEN') {
+        if (finished && !rentalSearch) return false;
+      } else if (rentalFilter && r.status !== rentalFilter) return false;
       if (rentalSearch) {
         const q = rentalSearch.toLowerCase();
         return (
@@ -631,6 +637,12 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
   const canEditFleet = can('inventory:manage');
   const canOpenAdmin = can('settings:view') || can('reports:view');
   const pendingRequests = useMemo(() => requests.filter((r) => r.status === 'PENDING'), [requests]);
+  const rentedRequests = useMemo(
+    () => requests.filter((r) => r.status === 'CONVERTED' || r.status === 'APPROVED'),
+    [requests],
+  );
+  const rejectedRequests = useMemo(() => requests.filter((r) => r.status === 'REJECTED'), [requests]);
+  const queueList = queueView === 'waiting' ? pendingRequests : queueView === 'rented' ? rentedRequests : rejectedRequests;
   const activeCount = useMemo(
     () => rentals.filter((r) => ['ALLOCATED', 'ACTIVE', 'PARTIAL_RETURN'].includes(r.status)).length,
     [rentals],
@@ -881,6 +893,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                         onChange={(e) => setRentalFilter(e.target.value)}
                         className="w-full sm:w-44 text-xs"
                       >
+                        <option value="OPEN">In progress</option>
                         <option value="">All Statuses</option>
                         <option value="ALLOCATED">Allocated</option>
                         <option value="ACTIVE">Active</option>
@@ -889,6 +902,17 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                       </Select>
                     </div>
                   </div>
+
+                  {filteredRentals.length === 0 && (
+                    <EmptyState
+                      title={rentalFilter === 'OPEN' ? 'No rentals in progress' : 'No rentals match'}
+                      description={
+                        rentalFilter === 'OPEN'
+                          ? 'Finished rentals are hidden here. Pick "All Statuses" or "Completed", or search, to see them.'
+                          : 'Try another status or search.'
+                      }
+                    />
+                  )}
 
                   {/* Mobile Touch Cards */}
                   <div className="md:hidden space-y-2.5">
@@ -1056,15 +1080,49 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
               {/* QR REQUESTS QUEUE */}
               {tab === 'requests' && (
                 <div className="space-y-4">
-                  <h2 className="text-lg font-bold text-[#123B50]">Guest QR Queue</h2>
-                  {requests.length === 0 ? (
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <h2 className="text-lg font-bold text-[#123B50]">Guest QR Queue</h2>
+                    <div className="flex items-center gap-1 p-1 bg-[#F5F7F6] border border-slate-200 rounded-lg w-full sm:w-fit">
+                      {(
+                        [
+                          ['waiting', `Waiting (${pendingRequests.length})`],
+                          ['rented', `Rented (${rentedRequests.length})`],
+                          ['rejected', `Rejected (${rejectedRequests.length})`],
+                        ] as const
+                      ).map(([key, label]) => (
+                        <button
+                          key={key}
+                          type="button"
+                          onClick={() => setQueueView(key)}
+                          className={`flex-1 sm:flex-none px-3 py-1.5 min-h-[34px] text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
+                            queueView === key ? 'bg-[#159A9C] text-white shadow-xs' : 'text-[#263238] hover:text-[#123B50]'
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  {queueList.length === 0 ? (
                     <EmptyState
-                      title="No QR requests"
-                      description="Guest QR submissions appear here automatically."
+                      title={
+                        queueView === 'waiting'
+                          ? 'Nothing waiting'
+                          : queueView === 'rented'
+                          ? 'No rented bookings yet'
+                          : 'No rejected requests'
+                      }
+                      description={
+                        queueView === 'waiting'
+                          ? 'New QR check-ins and counter bookings appear here. Once boards are given, they move to Rented.'
+                          : queueView === 'rented'
+                          ? 'Bookings that have become rentals are kept here for reference.'
+                          : 'Rejected requests are kept here until the owner deletes them.'
+                      }
                     />
                   ) : (
                     <div className="grid grid-cols-1 gap-3">
-                      {requests.map((r) => (
+                      {queueList.map((r) => (
                         <Card
                           key={r.id}
                           onClick={() => setViewingRequest(r)}
@@ -1092,6 +1150,25 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                             </p>
                           </div>
                           <div className="flex items-center gap-2 shrink-0">
+                            {(() => {
+                              const linked = rentals.find((x) => x.request_id === r.id);
+                              if (!linked) return null;
+                              return (
+                                <Button
+                                  size="sm"
+                                  variant="secondary"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setInitialReturnItemId(null);
+                                    setWorkspaceInitialTab('boards');
+                                    setWorkspaceOpenAddBoard(false);
+                                    setSelectedRental(linked);
+                                  }}
+                                >
+                                  Open rental
+                                </Button>
+                              );
+                            })()}
                             <Button
                               size="sm"
                               variant={r.status === 'PENDING' ? 'primary' : 'outline'}
@@ -1769,7 +1846,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                     <button
                       type="button"
                       onClick={() => {
-                        setRentalFilter('');
+                        setRentalFilter('OPEN');
                         setTab('rentals');
                       }}
                       className="p-4 text-left hover:bg-[#F5F7F6] transition-colors"
