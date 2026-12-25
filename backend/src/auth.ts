@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import type { NextFunction, Request, Response } from 'express';
 import { db } from '@mashmellow/database';
 import type { StaffRoleName, StaffUserPublic } from '@mashmellow/shared';
-import { hasPermission } from '@mashmellow/shared';
+import { hasPermission, STAFF_PERMISSIONS } from '@mashmellow/shared';
 
 const EPHEMERAL_SESSION_SECRET = crypto.randomBytes(32).toString('hex');
 
@@ -169,8 +169,17 @@ export function requirePermission(permission: string) {
       next();
       return;
     }
-    res.status(403).json({ error: `Permission denied: requires ${permission}.` });
+    res.status(403).json({ error: permissionDeniedMessage(permission) });
   };
+}
+
+/** Name the tick box under Owner Admin → User Role Permissions, not the internal key. */
+export function permissionDeniedMessage(...permissions: string[]): string {
+  const labels = permissions.map((p) =>
+    p === '*' ? 'Owner' : `"${STAFF_PERMISSIONS.find((x) => x.key === p)?.label ?? p}"`,
+  );
+  if (permissions.includes('*')) return 'Only the owner can do this.';
+  return `Permission denied: your role needs ${labels.join(' or ')}. The owner can turn this on under Owner Admin → User Role Permissions.`;
 }
 
 export function hasOwnerAccount(): boolean {

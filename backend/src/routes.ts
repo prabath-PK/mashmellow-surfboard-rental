@@ -11,6 +11,7 @@ import {
   isDevModeBypassActive,
   isOwnerPasscodeConfigured,
   isValidPin,
+  permissionDeniedMessage,
   requirePermission,
   requireStaffAuth,
   signSessionToken,
@@ -1497,7 +1498,7 @@ apiRouter.get('/requests', requireStaffAuth, (req, res) => {
 apiRouter.post('/requests', requireStaffAuth, (req: StaffAuthRequest, res) => {
   const user = req.staffUser!;
   if (!hasPermission(user, 'rentals:manage') && !hasPermission(user, 'customers:manage')) {
-    res.status(403).json({ error: 'Permission denied: requires rentals:manage or customers:manage.' });
+    res.status(403).json({ error: permissionDeniedMessage('rentals:manage', 'customers:manage') });
     return;
   }
   const body = req.body ?? {};
@@ -3034,7 +3035,12 @@ apiRouter.get('/customers', requireStaffAuth, (req, res) => {
   res.json({ customers: filtered.map((c) => ({ ...c, privacy_consent: Boolean(c.privacy_consent) })) });
 });
 
-apiRouter.post('/customers', requireStaffAuth, requirePermission('customers:manage'), (req: StaffAuthRequest, res) => {
+// Registering the guest is part of POS checkout, so either permission is enough.
+apiRouter.post('/customers', requireStaffAuth, (req: StaffAuthRequest, res) => {
+  if (!hasPermission(req.staffUser!, 'customers:manage') && !hasPermission(req.staffUser!, 'rentals:manage')) {
+    res.status(403).json({ error: permissionDeniedMessage('rentals:manage', 'customers:manage') });
+    return;
+  }
   const {
     first_name,
     last_name,
